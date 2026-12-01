@@ -237,7 +237,7 @@ Configured via the view's settings panel (gear icon).
 | Grid columns         | 3        | Number of columns (1-6)                                                    |
 | Show legend          | true     | Display chart legends                                                      |
 | Legend position      | right    | Where the legend sits on pie/doughnut/polar charts (top/right/bottom/left) |
-| Show empty dates     | true     | Include dates with no data (rendered as gaps in charts, not zeros)         |
+| Show empty values    | false    | Include dates with no data (rendered as gaps in charts, not zeros)         |
 | Hide header controls | false    | Hide the time frame / overlay / columns toolbar for a compact view         |
 | Cell size            | 12       | Heatmap cell size in pixels                                                |
 | Show day labels      | true     | Day labels on heatmaps                                                     |

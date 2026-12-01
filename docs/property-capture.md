@@ -153,12 +153,19 @@ looks like before.
 - ‹ and › move one day; **Today** jumps back.
 - If the day has no note, you can create it from the panel when **Create missing
   notes when capturing** is on.
+- With **Descriptions in quick add** on (Settings → Capture, off by default),
+  each property's description shows under its name.
 - Without groups, **Open full capture** switches to the capture dialog for the
   same note.
 
 Which properties appear is set per property with **Show in quick add**
 (Settings → Life Tracker → property definitions). It is off by default: pick
 the few things you log often, so the panel stays short.
+
+Quick add also opens from a daily heatmap: click an empty day, or right-click a
+day and pick **Fill in**. It then shows only that heatmap's property for that
+date, even when the property is not marked **Show in quick add**. See
+[Fill in a day from the heatmap](visualizations.md#fill-in-a-day-from-the-heatmap).
 
 ### Quick-add links
 

@@ -618,7 +618,7 @@ export class PropertyCaptureModal extends Modal {
             })
             emptyEl.createDiv({
                 cls: 'lt-carousel-empty-text',
-                text: 'Add property definitions in Settings → Life Tracker → Property Definitions.'
+                text: 'Add property definitions in Settings → Life Tracker → Property definitions.'
             })
         } else {
             emptyEl.createDiv({

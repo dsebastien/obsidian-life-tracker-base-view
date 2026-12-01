@@ -1146,7 +1146,9 @@
     /* Horizontal scrolling is confined to the grid: the legend and streak
        rows outside this element stay visible at any scroll position */
     .lt-heatmap-scroll {
-        @apply overflow-x-auto;
+        /* overflow-x alone turns overflow-y to auto as well, and the grid's
+           sub-pixel height then shows a vertical scrollbar on every heatmap */
+        @apply overflow-x-auto overflow-y-hidden;
     }
 
     .lt-heatmap-wrapper {
@@ -1193,6 +1195,13 @@
         @apply block rounded-sm flex-shrink-0;
         background-color: var(--lt-heatmap-empty, var(--background-modifier-border));
         pointer-events: none;
+    }
+
+    /* An empty day of a daily heatmap that can be filled in (only set when the
+       heatmap can fill days): hover shows its date, click fills it in */
+    .lt-heatmap-placeholder--day {
+        @apply cursor-pointer;
+        pointer-events: auto;
     }
 
     .lt-heatmap-cell--has-data:hover {
@@ -1250,8 +1259,10 @@
 
     .lt-heatmap-month-slot {
         /* Width is set dynamically in JS to match config.cellSize */
-        /* Allow text to overflow into adjacent empty slots */
-        @apply flex-shrink-0 overflow-visible;
+        /* Allow text to overflow into adjacent empty slots. No wrapping: in a
+           note's reading view (overflow-wrap: anywhere) a 12px slot broke
+           "Sep" into one letter per line */
+        @apply flex-shrink-0 overflow-visible whitespace-nowrap;
     }
 
     .lt-heatmap-month-label {
@@ -3193,6 +3204,13 @@
         color: var(--text-normal);
     }
 
+    /* Description: keep the line breaks typed in the settings textarea */
+    .lt-quick-add-description {
+        @apply text-xs mt-0.5;
+        color: var(--text-muted);
+        white-space: pre-line;
+    }
+
     .lt-quick-add-editor {
         @apply flex justify-end;
     }
@@ -4442,6 +4460,18 @@ body:has(.lt-carousel-modal, .lt-quick-add-modal) .suggestion-container.mod-prop
 
 .lt-hidden.lt-hidden {
     display: none;
+}
+
+/* ============================================================
+   Day/file navigation arrows (quick add, capture dialog)
+   Intentionally unlayered, for the same reason as the control bar buttons
+   below (issue #144): Obsidian's unlayered `button` padding (12px a side)
+   left about 2px of the 28px button for the chevron, so the arrows looked
+   like empty circles.
+   ============================================================ */
+
+.lt-carousel-file-nav-btn {
+    padding: 0;
 }
 
 /* ============================================================

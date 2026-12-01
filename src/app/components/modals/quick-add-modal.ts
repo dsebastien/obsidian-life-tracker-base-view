@@ -3,7 +3,7 @@ import type { LifeTrackerPlugin } from '../../plugin'
 import type { CaptureTarget, PropertyDefinition, PropertyEditor } from '../../types'
 import { FrontmatterService } from '../../services/frontmatter.service'
 import { PropertyRecognitionService } from '../../services/property-recognition.service'
-import { isShownInQuickAdd } from '../../services/quick-add.utils'
+import { isShownInQuickAdd, noApplicablePropertiesMessage } from '../../services/quick-add.utils'
 import { destinationName, findCaptureNote, withCaptureNote } from '../../commands/capture-note'
 import { definitionsForDestination, groupByDestination } from '../../services/capture-target.utils'
 import { createPropertyEditor } from '../editing/property-editor'
@@ -46,7 +46,12 @@ export class QuickAddModal extends Modal {
 
     constructor(
         private readonly plugin: LifeTrackerPlugin,
-        date: Date
+        date: Date,
+        /**
+         * Show only this property (by name), whether or not it is marked for
+         * quick add: the panel opened from that property's heatmap
+         */
+        private readonly onlyProperty: string | null = null
     ) {
         super(plugin.app)
         this.date = date
@@ -112,12 +117,19 @@ export class QuickAddModal extends Modal {
     /** The destinations to show: those with at least one quick-add property */
     private sections(): DestinationSection[] {
         const { propertyDefinitions, captureTargets } = this.plugin.settings
-        const groups = groupByDestination(
-            propertyDefinitions.filter(isShownInQuickAdd),
-            captureTargets
-        )
+        const shown = this.onlyProperty
+            ? propertyDefinitions.filter((definition) => definition.name === this.onlyProperty)
+            : propertyDefinitions.filter(isShownInQuickAdd)
+        const groups = groupByDestination(shown, captureTargets)
         // Nothing marked for quick add: the daily note section explains it
         return groups.length > 0 ? groups : [{ target: null, definitions: [] }]
+    }
+
+    /** Label of the single property shown when opened from a heatmap, else null */
+    private onlyPropertyLabel(definitions: PropertyDefinition[]): string | null {
+        if (!this.onlyProperty) return null
+        const definition = definitions.find((d) => d.name === this.onlyProperty)
+        return definition?.displayName || this.onlyProperty
     }
 
     private render(): void {
@@ -155,9 +167,11 @@ export class QuickAddModal extends Modal {
             if (definitions.length === 0) {
                 body.createDiv({
                     cls: 'lt-quick-add-empty',
-                    text: grouped
-                        ? `No quick-add properties apply to ${file.basename}.`
-                        : 'No quick-add properties apply to this note. Turn on "Show in quick add" on a property in settings > Life Tracker > property definitions.'
+                    text: noApplicablePropertiesMessage(
+                        file.basename,
+                        grouped,
+                        this.onlyPropertyLabel(section.definitions)
+                    )
                 })
                 continue
             }
@@ -270,10 +284,14 @@ export class QuickAddModal extends Modal {
         value: unknown
     ): void {
         const row = container.createDiv({ cls: 'lt-quick-add-row' })
-        row.createDiv({
+        const textEl = row.createDiv({ cls: 'lt-quick-add-text' })
+        textEl.createDiv({
             cls: 'lt-quick-add-label',
             text: definition.displayName || definition.name
         })
+        if (this.plugin.settings.showQuickAddDescriptions && definition.description) {
+            textEl.createDiv({ cls: 'lt-quick-add-description', text: definition.description })
+        }
         const editorEl = row.createDiv({ cls: 'lt-quick-add-editor' })
 
         const key = valueKey(file, definition)

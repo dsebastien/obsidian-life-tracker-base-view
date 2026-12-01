@@ -1,7 +1,14 @@
 import { describe, expect, test } from 'bun:test'
-import { applyCellColor, planMonthLabelWeeks, MIN_MONTH_LABEL_SPACING_PX } from './heatmap-renderer'
+import {
+    applyCellColor,
+    planMonthLabelWeeks,
+    renderHeatmapGrid,
+    MIN_MONTH_LABEL_SPACING_PX
+} from './heatmap-renderer'
+import { FILLABLE_DAY_CLASS } from './heatmap-interaction'
 import { HEATMAP_PRESETS } from '../../../../utils'
-import type { DiscreteHeatmapColorScheme } from '../../../types'
+import { TimeGranularity } from '../../../types'
+import type { DiscreteHeatmapColorScheme, HeatmapConfig, HeatmapData } from '../../../types'
 
 interface MockCell extends HTMLElement {
     classes: string[]
@@ -137,5 +144,91 @@ describe('planMonthLabelWeeks (issue #157)', () => {
     test('normal GitHub-sized cells never suppress monthly labels', () => {
         // Default 11px cells with 2px gap: 4 weeks = 52px >= minimum
         expect(4 * (11 + 2)).toBeGreaterThanOrEqual(MIN_MONTH_LABEL_SPACING_PX)
+    })
+})
+
+interface MockNode {
+    cls: string
+    dataset: Record<string, string>
+    children: MockNode[]
+}
+
+/** Just enough of Obsidian's HTMLElement for renderHeatmapGrid's daily path */
+function createMockNode(cls = ''): MockNode & HTMLElement {
+    const node = {
+        cls,
+        dataset: {} as Record<string, string>,
+        children: [] as MockNode[],
+        textContent: '',
+        style: { setProperty: () => undefined },
+        classList: {
+            add: (name: string) => {
+                node.cls = `${node.cls} ${name}`.trim()
+            }
+        },
+        addClass: (name: string) => {
+            node.cls = `${node.cls} ${name}`.trim()
+        },
+        createDiv: (options?: { cls?: string }) => {
+            const child = createMockNode(options?.cls ?? '')
+            node.children.push(child)
+            return child
+        },
+        insertBefore: () => undefined
+    }
+    return node as unknown as MockNode & HTMLElement
+}
+
+function allNodes(node: MockNode): MockNode[] {
+    return [node, ...node.children.flatMap(allNodes)]
+}
+
+describe('renderHeatmapGrid placeholders (issue #201)', () => {
+    const day = new Date(2026, 11, 1)
+    const data = {
+        propertyId: 'note.mood',
+        displayName: 'Mood',
+        granularity: TimeGranularity.Daily,
+        cells: [{ date: day, value: 3, count: 1, filePaths: ['2026-12-01.md'] }],
+        minDate: day,
+        maxDate: day,
+        minValue: 1,
+        maxValue: 5,
+        streaks: { currentStreak: 1, longestStreak: 1, activeCount: 1 }
+    } as unknown as HeatmapData
+    const config = {
+        granularity: TimeGranularity.Daily,
+        showEmptyValues: false,
+        showDayLabels: false,
+        showMonthLabels: false,
+        cellSize: 11,
+        cellGap: 2,
+        colorScheme: HEATMAP_PRESETS['green']!
+    } as unknown as HeatmapConfig
+
+    const placeholders = (fillable: boolean): MockNode[] => {
+        const container = createMockNode()
+        renderHeatmapGrid(container, data, config, fillable)
+        return allNodes(container).filter((node) =>
+            node.cls.split(' ').includes('lt-heatmap-placeholder')
+        )
+    }
+
+    test('fillable days: placeholders take the interactive class and keep their date', () => {
+        const nodes = placeholders(true)
+        expect(nodes.length).toBe(6)
+        for (const node of nodes) {
+            expect(node.cls.split(' ')).toContain(FILLABLE_DAY_CLASS)
+            expect(node.dataset['date']).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+        }
+    })
+
+    test('no fill-in: placeholders stay inert but keep their date', () => {
+        const nodes = placeholders(false)
+        expect(nodes.length).toBe(6)
+        for (const node of nodes) {
+            expect(node.cls.split(' ')).not.toContain(FILLABLE_DAY_CLASS)
+            expect(node.dataset['date']).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+        }
     })
 })

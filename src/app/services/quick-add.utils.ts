@@ -26,6 +26,25 @@ export function isShownInQuickAdd(definition: PropertyDefinition): boolean {
 }
 
 /**
+ * What the quick-add panel says when no property applies to a destination's
+ * note. Opened from a heatmap (`onlyPropertyLabel` set), the one property shown
+ * ignores the quick-add opt-in, so the only reason left is its note filtering
+ * (mappings): pointing at "Show in quick add" would be wrong.
+ */
+export function noApplicablePropertiesMessage(
+    noteName: string,
+    grouped: boolean,
+    onlyPropertyLabel: string | null
+): string {
+    if (onlyPropertyLabel !== null) {
+        return `"${onlyPropertyLabel}" does not apply to ${noteName}: its note filtering (settings > Life Tracker > property definitions) excludes this note.`
+    }
+    return grouped
+        ? `No quick-add properties apply to ${noteName}.`
+        : 'No quick-add properties apply to this note. Turn on "Show in quick add" on a property in settings > Life Tracker > property definitions.'
+}
+
+/**
  * Day the quick-add panel opens on: the open daily note's date when one is
  * open, so an old daily note can be back-filled in place; today otherwise.
  */
