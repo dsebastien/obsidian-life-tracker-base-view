@@ -37,11 +37,12 @@ jobs:
             # Note that `bun audit fix` cannot rewrite a pin declared in the
             # `overrides` block of package.json — if a fix is blocked there, correct
             # the override by hand.
-            # GHSA-vfj7-8cjw-p6xm (braces <=3.0.3): no patched release exists. Only reached via
-            # commitizen > find-node-modules > findup-sync > micromatch at commit time, with
-            # patterns from this repo, never untrusted input. Drop the ignore once braces ships a fix.
+            # GHSA-ghv9-86vm-4v8m (cross-spawn 7.0.6, Windows batch files): development only,
+            # through eslint, which spawns no batch file. The fix, cross-spawn 7.1.2, is younger
+            # than bunfig.toml's minimumReleaseAge until 2026-12-02 04:00 UTC. Then add the
+            # override "cross-spawn": "7.1.2", run bun install, and drop this ignore.
             - name: Audit dependencies
-              run: bun audit --audit-level=high --ignore GHSA-vfj7-8cjw-p6xm
+              run: bun audit --audit-level=high --ignore GHSA-ghv9-86vm-4v8m
 
             - name: Type check
               run: bun run tsc
