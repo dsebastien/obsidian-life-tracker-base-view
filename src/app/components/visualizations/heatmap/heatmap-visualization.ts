@@ -13,6 +13,19 @@ import { sharedAggregationService } from '../../../services/data-aggregation.ser
 import { Tooltip, formatHeatmapTooltip } from '../../ui/tooltip'
 import { applyCellColor, renderHeatmapGrid } from './heatmap-renderer'
 import { TouchNavigationGate } from '../touch-navigation'
+import {
+    FILLABLE_DAY_CLASS,
+    FILLABLE_GRID_CLASS,
+    FILL_HINT,
+    LONG_PRESS_MS,
+    canFillDays,
+    cellClickAction,
+    cellMenuItems,
+    isDuplicateMenu,
+    movedBeyondLongPress,
+    placeholderGainsData,
+    tapAgainHint
+} from './heatmap-interaction'
 import { parseISO, isSameDay, isSameMonth, isSameYear, format as formatDate } from 'date-fns'
 import {
     computeRecord,
@@ -31,11 +44,6 @@ import {
     formatValue,
     setCssProps
 } from '../../../../utils'
-
-/** Shown instead of the tooltip subtitle when a cell is armed for opening */
-const TAP_AGAIN_HINT = 'Tap again to open'
-/** Tooltip subtitle of an empty day when it can be filled in */
-const FILL_HINT = 'Click to fill in'
 
 /**
  * GitHub-contribution-style heatmap visualization
@@ -70,6 +78,13 @@ export class HeatmapVisualization extends BaseVisualization {
      * stays inert and the cell menu is not offered.
      */
     private onFillDay: ((date: Date) => void) | null = null
+    /**
+     * When a long press last opened a day's menu: Android then also fires
+     * `contextmenu` for the same press, which must not open a second menu
+     */
+    private cellMenuOpenedByTouchAt: number | null = null
+    /** A long press opened a day's menu: the click on finger lift is ignored */
+    private suppressNextClick = false
     /**
      * Period the view covers, independent of which dates carry a value. Keeps
      * the grid spanning the whole selected range for optional properties
@@ -158,7 +173,10 @@ export class HeatmapVisualization extends BaseVisualization {
         this.trackScrollPosition(scrollEl)
 
         // Render the grid
-        this.gridEl = renderHeatmapGrid(scrollEl, this.heatmapData, this.heatmapConfig)
+        const fillable = this.canFillDays()
+        this.gridEl = renderHeatmapGrid(scrollEl, this.heatmapData, this.heatmapConfig, fillable)
+        // Marks days that have their own menu, so the card's long press skips them
+        this.gridEl.toggleClass(FILLABLE_GRID_CLASS, fillable)
 
         // Make cells reachable, then wire one delegated listener set
         this.applyCellAccessibility()
@@ -253,6 +271,14 @@ export class HeatmapVisualization extends BaseVisualization {
             return
         }
 
+        // A day drawn as an empty placeholder (empty values hidden) that now
+        // has a value needs a real cell, which only a render creates: e.g. a
+        // day just filled in from this heatmap
+        if (this.placeholderGainsData(newData)) {
+            this.renderKeepingScroll(data)
+            return
+        }
+
         // Update cells in place
         this.updateCellsInPlace(newData)
 
@@ -301,6 +327,43 @@ export class HeatmapVisualization extends BaseVisualization {
             default:
                 return false
         }
+    }
+
+    /** Whether a dated placeholder of the grid has a value in `newData` */
+    private placeholderGainsData(newData: HeatmapData): boolean {
+        if (!this.gridEl) return false
+        const placeholders = this.gridEl.querySelectorAll<HTMLElement>(
+            '.lt-heatmap-placeholder[data-date]'
+        )
+        if (placeholders.length === 0) return false
+
+        const datesWithValue = new Set(
+            newData.cells
+                .filter((cell) => cell.value !== null)
+                .map((cell) => formatDateISO(cell.date))
+        )
+        const placeholderDates = Array.from(placeholders, (el) => el.dataset['date'] ?? '')
+        return placeholderGainsData(placeholderDates, datesWithValue)
+    }
+
+    /**
+     * Full render that keeps the horizontal scroll position: filling in an old
+     * day must not jump the heatmap back to its end
+     */
+    private renderKeepingScroll(data: VisualizationDataPoint[]): void {
+        const wasAtEnd = this.wasScrolledToEnd
+        const scrollLeft = this.scrollEl?.scrollLeft ?? null
+        this.render(data)
+
+        const scrollEl = this.scrollEl
+        if (wasAtEnd || scrollLeft === null || !scrollEl) return
+        if (this.pendingScrollFrame !== null) {
+            window.cancelAnimationFrame(this.pendingScrollFrame)
+        }
+        this.pendingScrollFrame = window.requestAnimationFrame(() => {
+            this.pendingScrollFrame = null
+            scrollEl.scrollLeft = scrollLeft
+        })
     }
 
     /**
@@ -579,9 +642,9 @@ export class HeatmapVisualization extends BaseVisualization {
             // their own Element constructor (issue #104)
             const target = getEventElement(event.target)
             if (!target) return null
-            // A dated placeholder is an empty day, which can be filled in
+            // A fillable placeholder is an empty day, which can be filled in
             const cell = target.closest<HTMLElement>(
-                `${CSS_SELECTOR.HEATMAP_CELL}, .lt-heatmap-placeholder--day`
+                `${CSS_SELECTOR.HEATMAP_CELL}, .${FILLABLE_DAY_CLASS}`
             )
             return cell && gridEl.contains(cell) ? cell : null
         }
@@ -594,12 +657,63 @@ export class HeatmapVisualization extends BaseVisualization {
             if (cellFrom(event)) this.handleCellLeave()
         }
         const onClick = (event: MouseEvent): void => {
+            // The finger lift that ends a long press is not a tap
+            if (this.suppressNextClick) {
+                this.suppressNextClick = false
+                return
+            }
             const cell = cellFrom(event)
             if (cell) this.handleCellClick(cell, event)
         }
+
+        // Long press on a day opens its menu (touch). The card's own long
+        // press skips these days (OWN_MENU_TARGET_SELECTOR), and iOS fires no
+        // `contextmenu` on a long press, so the heatmap times it itself.
+        let pressTimer: number | null = null
+        let pressStart: { x: number; y: number } | null = null
+        const cancelPress = (): void => {
+            if (pressTimer !== null) window.clearTimeout(pressTimer)
+            pressTimer = null
+            pressStart = null
+        }
+        const onPointerDown = (): void => {
+            // A new interaction: a click left over from a long press is gone
+            this.suppressNextClick = false
+        }
+        const onTouchStart = (event: TouchEvent): void => {
+            cancelPress()
+            const touch = event.touches[0]
+            const cell = cellFrom(event)
+            if (!cell || !touch || event.touches.length > 1 || !this.canFillDays()) return
+            const position = { x: touch.clientX, y: touch.clientY }
+            pressStart = position
+            pressTimer = window.setTimeout(() => {
+                pressTimer = null
+                pressStart = null
+                if (this.openCellMenu(cell, position)) {
+                    this.cellMenuOpenedByTouchAt = Date.now()
+                    this.suppressNextClick = true
+                }
+            }, LONG_PRESS_MS)
+        }
+        const onTouchMove = (event: TouchEvent): void => {
+            const touch = event.touches[0]
+            if (!pressStart || !touch) return
+            if (movedBeyondLongPress(pressStart, { x: touch.clientX, y: touch.clientY })) {
+                cancelPress()
+            }
+        }
         const onContextMenu = (event: MouseEvent): void => {
             const cell = cellFrom(event)
-            if (cell) this.handleCellContextMenu(event, cell)
+            if (!cell || !this.canFillDays()) return
+            // One menu per press: not the card's, and not a second one when a
+            // long press already opened this day's menu (Android fires
+            // `contextmenu` for the same press)
+            event.preventDefault()
+            event.stopPropagation()
+            if (isDuplicateMenu(this.cellMenuOpenedByTouchAt, Date.now())) return
+            cancelPress()
+            this.openCellMenu(cell, { x: event.clientX, y: event.clientY })
         }
         const onFocusIn = (event: FocusEvent): void => {
             const cell = cellFrom(event)
@@ -615,6 +729,11 @@ export class HeatmapVisualization extends BaseVisualization {
 
         this.touchNavigation.observe(gridEl)
 
+        gridEl.addEventListener('pointerdown', onPointerDown)
+        gridEl.addEventListener('touchstart', onTouchStart, { passive: true })
+        gridEl.addEventListener('touchmove', onTouchMove, { passive: true })
+        gridEl.addEventListener('touchend', cancelPress)
+        gridEl.addEventListener('touchcancel', cancelPress)
         gridEl.addEventListener('mouseover', onMouseOver)
         gridEl.addEventListener('mouseout', onMouseOut)
         gridEl.addEventListener('click', onClick)
@@ -624,6 +743,12 @@ export class HeatmapVisualization extends BaseVisualization {
         gridEl.addEventListener('keydown', onKeyDown)
 
         this.detachListeners = (): void => {
+            cancelPress()
+            gridEl.removeEventListener('pointerdown', onPointerDown)
+            gridEl.removeEventListener('touchstart', onTouchStart)
+            gridEl.removeEventListener('touchmove', onTouchMove)
+            gridEl.removeEventListener('touchend', cancelPress)
+            gridEl.removeEventListener('touchcancel', cancelPress)
             gridEl.removeEventListener('mouseover', onMouseOver)
             gridEl.removeEventListener('mouseout', onMouseOut)
             gridEl.removeEventListener('click', onClick)
@@ -670,12 +795,9 @@ export class HeatmapVisualization extends BaseVisualization {
         return tooltip
     }
 
-    /**
-     * Days can be filled in when the view wired quick add and each cell is one
-     * day: a weekly or monthly cell has no single date to fill.
-     */
+    /** See `canFillDays` in heatmap-interaction */
     private canFillDays(): boolean {
-        return this.onFillDay !== null && this.heatmapConfig.granularity === TimeGranularity.Daily
+        return canFillDays(this.onFillDay !== null, this.heatmapConfig.granularity)
     }
 
     /**
@@ -781,56 +903,61 @@ export class HeatmapVisualization extends BaseVisualization {
         const target = this.cellTarget(cellEl)
         if (!target) return
 
-        const hasNotes = target.filePaths.length > 0
-        if (!hasNotes && !this.canFillDays()) return
+        const action = cellClickAction(target.filePaths.length > 0, this.canFillDays())
+        if (!action) return
 
         // On touch there is no hover, so the first tap shows the tooltip
         // and only a second tap on the same cell acts on it (#154)
         if (!this.touchNavigation.shouldNavigate(target.dateStr)) {
             if (event) {
-                this.handleCellHover(event, cellEl, TAP_AGAIN_HINT)
+                this.handleCellHover(event, cellEl, tapAgainHint(action))
             } else {
                 this.handleCellFocus(cellEl)
             }
             return
         }
 
-        if (hasNotes) {
+        if (action === 'open') {
             this.openFilePaths(target.filePaths)
-        } else if (this.canFillDays()) {
+        } else {
             this.onFillDay?.(target.date)
         }
     }
 
     /**
-     * Right-click on a day: fill it in, or open its note. Stops the card's
-     * own menu from opening on top.
+     * A day's menu at a screen position: fill it in, and open its note when it
+     * has one. Returns whether a menu opened.
      */
-    private handleCellContextMenu(event: MouseEvent, cellEl: HTMLElement): void {
+    private openCellMenu(cellEl: HTMLElement, position: { x: number; y: number }): boolean {
         const target = this.cellTarget(cellEl)
-        if (!target || !this.onFillDay || !this.canFillDays()) return
-
-        event.preventDefault()
-        event.stopPropagation()
-        this.handleCellLeave()
-
         const fillDay = this.onFillDay
+        if (!target || !fillDay) return false
+
+        const items = cellMenuItems(this.canFillDays(), target.filePaths.length > 0)
+        if (items.length === 0) return false
+
+        this.handleCellLeave()
         const menu = new Menu()
-        menu.addItem((item) =>
-            item
-                .setTitle('Fill in')
-                .setIcon('circle-plus')
-                .onClick(() => fillDay(target.date))
-        )
-        if (target.filePaths.length > 0) {
-            menu.addItem((item) =>
-                item
-                    .setTitle('Open note')
-                    .setIcon('file-text')
-                    .onClick(() => this.openFilePaths(target.filePaths))
-            )
+        for (const item of items) {
+            if (item === 'fill') {
+                menu.addItem((menuItem) =>
+                    menuItem
+                        .setTitle('Fill in')
+                        .setIcon('circle-plus')
+                        .onClick(() => fillDay(target.date))
+                )
+            } else {
+                menu.addItem((menuItem) =>
+                    menuItem
+                        .setTitle('Open note')
+                        .setIcon('file-text')
+                        .onClick(() => this.openFilePaths(target.filePaths))
+                )
+            }
         }
-        menu.showAtMouseEvent(event)
+        // The cell's own document: the view can sit in a popout window
+        menu.showAtPosition(position, cellEl.ownerDocument)
+        return true
     }
 
     /**

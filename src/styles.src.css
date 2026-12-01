@@ -1197,7 +1197,8 @@
         pointer-events: none;
     }
 
-    /* An empty day of a daily heatmap: hover shows its date, click fills it in */
+    /* An empty day of a daily heatmap that can be filled in (only set when the
+       heatmap can fill days): hover shows its date, click fills it in */
     .lt-heatmap-placeholder--day {
         @apply cursor-pointer;
         pointer-events: auto;

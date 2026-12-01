@@ -43,6 +43,11 @@ import {
 import { RenderCacheService } from '../services/render-cache.service'
 import { BaseVisualization } from '../components/visualizations/base-visualization'
 import { HeatmapVisualization } from '../components/visualizations/heatmap/heatmap-visualization'
+import {
+    LONG_PRESS_MOVE_CANCEL_PX,
+    LONG_PRESS_MS,
+    OWN_MENU_TARGET_SELECTOR
+} from '../components/visualizations/heatmap/heatmap-interaction'
 import { ChartVisualization } from '../components/visualizations/chart/chart-visualization'
 import { TagCloudVisualization } from '../components/visualizations/tag-cloud/tag-cloud-visualization'
 import { TimelineVisualization } from '../components/visualizations/timeline/timeline-visualization'
@@ -58,6 +63,7 @@ import {
 import { gridSettingWrites, readGridSettings, sameGridSettings } from './grid-settings.utils'
 import {
     DATA_ATTR_FULL,
+    getEventElement,
     getTimeFrameDateRange,
     isDateInTimeFrame,
     extractPropertyName,
@@ -1593,9 +1599,6 @@ export class LifeTrackerView extends BasesView implements FileProvider {
         cardEl: HTMLElement,
         onMenu: (event: MouseEvent | TouchEvent) => void
     ): void {
-        const LONG_PRESS_MS = 500
-        const MOVE_CANCEL_PX = 10
-
         let longTouchTimer: number | null = null
         let touchStartPos: { x: number; y: number } | null = null
 
@@ -1612,6 +1615,9 @@ export class LifeTrackerView extends BasesView implements FileProvider {
         })
 
         cardEl.addEventListener('touchstart', (event) => {
+            // A heatmap day with its own menu (fill in) times its own long
+            // press: two menus must not open for one press
+            if (getEventElement(event.target)?.closest(OWN_MENU_TARGET_SELECTOR)) return
             const touch = event.touches[0]
             if (touch) {
                 touchStartPos = { x: touch.clientX, y: touch.clientY }
@@ -1629,7 +1635,7 @@ export class LifeTrackerView extends BasesView implements FileProvider {
                 if (touch) {
                     const dx = Math.abs(touch.clientX - touchStartPos.x)
                     const dy = Math.abs(touch.clientY - touchStartPos.y)
-                    if (dx > MOVE_CANCEL_PX || dy > MOVE_CANCEL_PX) {
+                    if (dx > LONG_PRESS_MOVE_CANCEL_PX || dy > LONG_PRESS_MOVE_CANCEL_PX) {
                         cancelTimer()
                     }
                 }

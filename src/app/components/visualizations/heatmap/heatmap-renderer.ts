@@ -6,6 +6,7 @@ import {
     type HeatmapCell
 } from '../../../types'
 import { compareAsc, format, getMonth, getYear } from 'date-fns'
+import { FILLABLE_DAY_CLASS } from './heatmap-interaction'
 import {
     addDays,
     formatDateISO,
@@ -96,11 +97,13 @@ export function planMonthLabelWeeks(weeks: Date[], cellSize: number, cellGap: nu
 export function renderHeatmapGrid(
     container: HTMLElement,
     data: HeatmapData,
-    config: HeatmapConfig
+    config: HeatmapConfig,
+    /** Daily only: empty days can be filled in, so their placeholders take clicks */
+    fillableDays = false
 ): HTMLElement {
     switch (config.granularity) {
         case TimeGranularity.Daily:
-            return renderDailyHeatmap(container, data, config)
+            return renderDailyHeatmap(container, data, config, fillableDays)
 
         case TimeGranularity.Weekly:
             return renderWeeklyHeatmap(container, data, config)
@@ -115,7 +118,7 @@ export function renderHeatmapGrid(
             return renderYearlyHeatmap(container, data, config)
 
         default:
-            return renderDailyHeatmap(container, data, config)
+            return renderDailyHeatmap(container, data, config, fillableDays)
     }
 }
 
@@ -159,7 +162,8 @@ export function applyCellColor(
 function renderDailyHeatmap(
     container: HTMLElement,
     data: HeatmapData,
-    config: HeatmapConfig
+    config: HeatmapConfig,
+    fillableDays: boolean
 ): HTMLElement {
     const wrapper = container.createDiv({ cls: 'lt-heatmap-wrapper' })
 
@@ -199,10 +203,14 @@ function renderDailyHeatmap(
 
             // When showEmptyValues is false, skip cells without actual data
             if (!config.showEmptyValues && !cellHasData(cell)) {
-                // Create placeholder for grid layout. It carries its date so the
-                // day can still be filled in from the heatmap.
+                // Create placeholder for grid layout. It carries its date so an
+                // update can tell when the day gains a value. It only takes
+                // clicks (fill in) when the heatmap can fill days: otherwise it
+                // stays inert, with no pointer cursor.
                 const placeholderEl = weekCol.createDiv({
-                    cls: 'lt-heatmap-placeholder lt-heatmap-placeholder--day'
+                    cls: fillableDays
+                        ? `lt-heatmap-placeholder ${FILLABLE_DAY_CLASS}`
+                        : 'lt-heatmap-placeholder'
                 })
                 setCssProps(placeholderEl, { width: config.cellSize, height: config.cellSize })
                 placeholderEl.dataset['date'] = dateKey
