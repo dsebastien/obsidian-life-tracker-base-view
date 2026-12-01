@@ -14,6 +14,11 @@ import obsidianmd from 'eslint-plugin-obsidianmd'
 // pinned exactly, and a break here is a loud module-resolution error, never a
 // silent shrinking of the list.
 import { DEFAULT_BRANDS } from 'eslint-plugin-obsidianmd/dist/lib/rules/ui/brands.js'
+// The preset's own reading of manifest.json. Since 0.5.x the preset keeps
+// obsidianmd/no-nodejs-modules at warn for every plugin and the rule itself
+// reads isDesktopOnly, so the preset's severity no longer says whether the
+// plugin is desktop-only. Same deep-path reasoning as DEFAULT_BRANDS.
+import { isManifestDesktopOnly } from 'eslint-plugin-obsidianmd/dist/lib/manifest.js'
 import { defineConfig } from 'eslint/config'
 
 // eslint-plugin-obsidianmd 0.4.x lowered these rules from error to warn in its
@@ -38,6 +43,9 @@ const PRESET_WARNINGS_KEPT_AT_ERROR = [
     'obsidianmd/commands/no-default-hotkeys',
     'obsidianmd/commands/no-plugin-id-in-command-id',
     'obsidianmd/commands/no-plugin-name-in-command-name',
+    // New in 0.6.0 at warn: a checkCallback that never reads `checking`
+    // runs its action whenever Obsidian only asks if the command is available.
+    'obsidianmd/commands/check-callback-uses-checking',
     'obsidianmd/vault/iterate',
     'obsidianmd/hardcoded-config-path',
     'obsidianmd/no-tfile-tfolder-cast',
@@ -105,8 +113,13 @@ const coreRestrictedImports = (): unknown[] => {
 }
 
 export default defineConfig([
-    eslint.configs.recommended,
-    ...tseslint.configs.recommended,
+    // JS and TS only. eslint-plugin-obsidianmd 0.5.x reads manifest.json,
+    // package.json and LICENSE with their own languages, and a core rule
+    // such as no-irregular-whitespace throws on a source it cannot walk.
+    {
+        files: ['**/*.{ts,cts,mts,tsx,js,cjs,mjs,jsx}'],
+        extends: [eslint.configs.recommended, ...tseslint.configs.recommended]
+    },
     ...obsidianmd.configs['recommended'],
     eslintConfigPrettier,
     {
@@ -187,10 +200,17 @@ export default defineConfig([
             'no-restricted-imports': ['error', ...coreRestrictedImports()],
             // Mobile safety, so it follows the preset's own reading of the
             // manifest: a desktop-only plugin (isDesktopOnly) may import Node
-            // modules, and the preset turns obsidianmd/no-nodejs-modules off
-            // for it. Every other plugin gets the core rule at error.
-            'import/no-nodejs-modules':
-                presetEntry('obsidianmd/no-nodejs-modules') === 'off' ? 'off' : 'error',
+            // modules, and obsidianmd/no-nodejs-modules reports nothing for
+            // it. Every other plugin gets the core rule at error.
+            'import/no-nodejs-modules': isManifestDesktopOnly() ? 'off' : 'error',
+            // 0.5.x switched these two off for TS files in favour of
+            // replacements, which stay on: no-implied-eval ->
+            // @typescript-eslint/no-implied-eval, and
+            // @typescript-eslint/no-misused-promises ->
+            // obsidianmd/no-misused-promises. The originals stay on too, so
+            // the floor never records an `off`.
+            'no-implied-eval': 'error',
+            '@typescript-eslint/no-misused-promises': 'error',
             // The preset ships these two off; nothing here gets switched off.
             'no-new-func': 'error',
             'obsidianmd/prefer-active-doc': 'error',
@@ -254,6 +274,15 @@ export default defineConfig([
                         '^value1, value2 \\(comma-separated\\)$',
                         // "Use default" quotes a button label verbatim
                         '^Click "Use default" in capture dialog to apply this value and advance$',
+                        // Quotes the setting, menu item and setting names
+                        // verbatim; 0.6.0 checks the words after the first
+                        // one inside quotes
+                        '^Turn on "Create missing notes when capturing" in settings to create it from here\\.$',
+                        '^No target set\\. Right-click this card and choose "Configure target"\\.$',
+                        '^A property uses the target picked in its "Capture into" setting\\. With the Obsidian Starter Kit, a linked property uses the one target of its note type automatically\\.$',
+                        // Navigation path: the Settings dialog, then the
+                        // plugin's tab and page titles, written as shown
+                        '^Add property definitions in Settings → Life Tracker → Property definitions\\.$',
                         // "Refresh" references the setting rendered just below
                         '^Import properties to track them here without redefining them\\. Starter Kit keeps ownership of their structure — name, type, constraints and which notes they apply to — refreshed when Obsidian starts, or with Refresh below\\. Value direction, emojis and value mappings stay with Life Tracker and are never overwritten\\.$',
                         // Author credit — proper noun + handle
@@ -262,5 +291,17 @@ export default defineConfig([
                 }
             ]
         }
+    },
+    // Since 0.5.x these two rules run on manifest.json and LICENSE alone, at
+    // warn, in the preset's own file-scoped blocks; the JS and TS block above
+    // cannot reach those files. Kept at error here, as before the upgrade.
+    // The rule floor reads src/**/*.ts only, so it cannot guard these two.
+    {
+        files: ['manifest.json'],
+        rules: { 'obsidianmd/validate-manifest': 'error' }
+    },
+    {
+        files: ['LICENSE', 'LICENSE.md', 'LICENSE.txt'],
+        rules: { 'obsidianmd/validate-license': 'error' }
     }
 ])

@@ -1182,7 +1182,7 @@ export class LifeTrackerView extends BasesView implements FileProvider {
      */
     private cancelPendingRender(): void {
         if (this.pendingRenderFrame !== null) {
-            cancelAnimationFrame(this.pendingRenderFrame)
+            window.cancelAnimationFrame(this.pendingRenderFrame)
             this.pendingRenderFrame = null
         }
     }
