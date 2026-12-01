@@ -3,7 +3,7 @@ import type { LifeTrackerPlugin } from '../../plugin'
 import type { CaptureTarget, PropertyDefinition, PropertyEditor } from '../../types'
 import { FrontmatterService } from '../../services/frontmatter.service'
 import { PropertyRecognitionService } from '../../services/property-recognition.service'
-import { isShownInQuickAdd } from '../../services/quick-add.utils'
+import { isShownInQuickAdd, noApplicablePropertiesMessage } from '../../services/quick-add.utils'
 import { destinationName, findCaptureNote, withCaptureNote } from '../../commands/capture-note'
 import { definitionsForDestination, groupByDestination } from '../../services/capture-target.utils'
 import { createPropertyEditor } from '../editing/property-editor'
@@ -125,6 +125,13 @@ export class QuickAddModal extends Modal {
         return groups.length > 0 ? groups : [{ target: null, definitions: [] }]
     }
 
+    /** Label of the single property shown when opened from a heatmap, else null */
+    private onlyPropertyLabel(definitions: PropertyDefinition[]): string | null {
+        if (!this.onlyProperty) return null
+        const definition = definitions.find((d) => d.name === this.onlyProperty)
+        return definition?.displayName || this.onlyProperty
+    }
+
     private render(): void {
         const { contentEl } = this
         contentEl.empty()
@@ -160,9 +167,11 @@ export class QuickAddModal extends Modal {
             if (definitions.length === 0) {
                 body.createDiv({
                     cls: 'lt-quick-add-empty',
-                    text: grouped
-                        ? `No quick-add properties apply to ${file.basename}.`
-                        : 'No quick-add properties apply to this note. Turn on "Show in quick add" on a property in settings > Life Tracker > property definitions.'
+                    text: noApplicablePropertiesMessage(
+                        file.basename,
+                        grouped,
+                        this.onlyPropertyLabel(section.definitions)
+                    )
                 })
                 continue
             }
