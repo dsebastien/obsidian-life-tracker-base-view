@@ -372,7 +372,7 @@ Here's how I set it up in my own vault, with the Obsidian Starter Kit.
    (`health_exercise_push_ups`, `health_exercise_plank_seconds`, …) from the
    daily notes note type to the **Strength Sessions** note type. In **Settings
    → Life Tracker → Obsidian Starter Kit**, their definitions then showed "not
-   found in Starter Kit right now", because their source had moved. Unlink
+   found: no property … in note type …", because their source had moved. Unlink
    them, then import them again from the new note type. The import links each
    existing definition back and keeps its value direction, emojis, value
    mapping and quick-add setting.

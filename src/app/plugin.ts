@@ -1,5 +1,5 @@
 import { registerWhatsNewView } from './whats-new'
-import { Plugin, type TFile } from 'obsidian'
+import { Notice, Plugin, type TFile } from 'obsidian'
 import {
     DEFAULT_SETTINGS,
     sanitizeCaptureTargets,
@@ -26,7 +26,12 @@ import { getGridViewOptions } from './view/grid-view/grid-view-options'
 import { registerCommands } from './commands'
 import { syncCaptureTargetCommands } from './commands/capture-target-commands'
 import { StarterKitService } from './services/starter-kit.service'
-import { syncLinkedDefinitions } from './services/starter-kit.utils'
+import {
+    findBrokenLinks,
+    findNameMatchedLinks,
+    rewriteNameMatchedLinks,
+    syncLinkedDefinitions
+} from './services/starter-kit.utils'
 
 /** How long settings must stay still before the per-target commands re-sync */
 const COMMAND_SYNC_DEBOUNCE_MS = 500
@@ -187,9 +192,13 @@ export class LifeTrackerPlugin extends Plugin {
         this.app.workspace.onLayoutReady(() => {
             // Never let a Starter Kit problem surface as an unhandled rejection
             // during startup
-            void this.syncStarterKitDefinitions().catch((error: unknown) => {
-                log('Starter Kit sync failed', 'warn', error)
-            })
+            void this.syncStarterKitDefinitions()
+                .then(() => {
+                    this.reportStarterKitLinks()
+                })
+                .catch((error: unknown) => {
+                    log('Starter Kit sync failed', 'warn', error)
+                })
         })
     }
 
@@ -207,7 +216,11 @@ export class LifeTrackerPlugin extends Plugin {
         const sources = this.starterKit.collectSources()
         if (sources.length === 0) return false
 
-        const synced = syncLinkedDefinitions(this.settings.propertyDefinitions, sources)
+        const synced = syncLinkedDefinitions(
+            this.settings.propertyDefinitions,
+            sources,
+            this.starterKit.listNoteTypeIds()
+        )
         if (!synced) return false
 
         log('Syncing Starter Kit-linked property definitions', 'debug')
@@ -218,6 +231,84 @@ export class LifeTrackerPlugin extends Plugin {
             { type: 'property-definitions-changed' }
         )
         return true
+    }
+
+    /**
+     * One notice per load about links that do not match Starter Kit by id
+     * (issue #190): those found by note type name, with one action that
+     * rewrites their stored ids, and those that match nothing at all.
+     */
+    private reportStarterKitLinks(): void {
+        const sources = this.starterKit.collectSources()
+        if (sources.length === 0) return
+
+        const knownIds = this.starterKit.listNoteTypeIds()
+        const definitions = this.settings.propertyDefinitions
+        const nameMatched = findNameMatchedLinks(definitions, sources, knownIds).length
+        const broken = findBrokenLinks(definitions, sources, knownIds).length
+        if (nameMatched === 0 && broken === 0) return
+
+        const plural = (count: number): string =>
+            `${count} linked propert${count === 1 ? 'y' : 'ies'}`
+        const fragment = createFragment()
+        if (nameMatched > 0) {
+            fragment.createEl('p', {
+                text: `Life Tracker: ${plural(nameMatched)} matched Starter Kit by note type name, not by ID.`
+            })
+        }
+        if (broken > 0) {
+            fragment.createEl('p', {
+                text: `Life Tracker: ${plural(broken)} do not match Starter Kit. See Settings → Life Tracker → Obsidian Starter Kit.`
+            })
+        }
+
+        if (nameMatched === 0) {
+            new Notice(fragment, 10000)
+            return
+        }
+
+        // Stays until dismissed: it carries the one action
+        const button = fragment.createEl('button', { cls: 'mod-cta', text: 'Update stored ids' })
+        const notice = new Notice(fragment, 0)
+        button.addEventListener('click', () => {
+            notice.hide()
+            void this.rewriteStarterKitLinkIds().catch((error: unknown) => {
+                log('Could not update Starter Kit ids', 'warn', error)
+            })
+        })
+    }
+
+    /**
+     * Rewrite the stored ids of every link matched by note type name to this
+     * vault's ids, so later loads match by id
+     *
+     * @returns how many links were rewritten
+     */
+    async rewriteStarterKitLinkIds(): Promise<number> {
+        const sources = this.starterKit.collectSources()
+        const knownIds = this.starterKit.listNoteTypeIds()
+        const count = findNameMatchedLinks(
+            this.settings.propertyDefinitions,
+            sources,
+            knownIds
+        ).length
+        const rewritten = rewriteNameMatchedLinks(
+            this.settings.propertyDefinitions,
+            sources,
+            knownIds
+        )
+        if (!rewritten) return 0
+
+        await this.updateSettings(
+            (draft) => {
+                draft.propertyDefinitions = rewritten
+            },
+            { type: 'property-definitions-changed' }
+        )
+        new Notice(
+            `Life Tracker: updated the Starter Kit ids of ${count} linked propert${count === 1 ? 'y' : 'ies'}`
+        )
+        return count
     }
 
     /** Set by `onunload`, so an `onload` still awaiting settings stops there */

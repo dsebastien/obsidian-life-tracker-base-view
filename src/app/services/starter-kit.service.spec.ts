@@ -39,3 +39,10 @@ describe('StarterKitService.listNoteTypes', () => {
         expect(noteType?.tags).toEqual(['zone/journal'])
     })
 })
+
+describe('StarterKitService.listNoteTypeIds', () => {
+    test('lists every note type, with or without properties', () => {
+        const ids = new StarterKitService(appWith([STRENGTH])).listNoteTypeIds()
+        expect([...ids]).toEqual(['nt-strength'])
+    })
+})

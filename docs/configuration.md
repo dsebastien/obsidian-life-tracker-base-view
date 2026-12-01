@@ -33,6 +33,30 @@ No targets (the default) means every property goes to the daily note.
 See [Capture targets](property-capture.md#capture-targets) for the fields, how
 notes are found and created, and my full setup.
 
+### Obsidian Starter Kit
+
+On the **Obsidian Starter Kit** page (shown only when that plugin is installed
+and enabled). Import Starter Kit properties to track them without defining them
+again. Each imported property stays linked to its Starter Kit note type and
+property by their ids, with their names next to them.
+
+When the stored note type id does not exist in your vault (for example, you
+imported definitions made in another vault, and created the same note types
+yourself), Life Tracker looks for the note type by its name (case does not
+matter), then for the property in that note type. A match is used at once, and
+a notice offers **Update stored ids**: one click rewrites the ids of every
+property matched that way, so later starts match by id. The same button is on
+the page. Until you click it, automatic capture targets still use the stored
+note type id.
+
+Life Tracker never matches by name when the stored note type id exists, and a
+property of the same name in another note type is a different property.
+
+Under **Linked properties**, a link that matches nothing says why: no note type
+with that name, several note types with that name, or no such property in the
+note type. The property keeps its last known structure. Fix the name in the
+Starter Kit, or unlink it and import it again.
+
 ### High Contrast
 
 In the **Visualizations** section. Off by default.
