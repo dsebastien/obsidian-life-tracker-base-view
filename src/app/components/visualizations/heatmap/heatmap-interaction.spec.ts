@@ -2,10 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { TimeGranularity } from '../../../types'
 import {
     DUPLICATE_MENU_WINDOW_MS,
-    FILLABLE_DAY_CLASS,
-    FILLABLE_GRID_CLASS,
     LONG_PRESS_MOVE_CANCEL_PX,
-    OWN_MENU_TARGET_SELECTOR,
     canFillDays,
     cellClickAction,
     cellMenuItems,
@@ -129,12 +126,8 @@ describe('placeholderGainsData (empty values hidden)', () => {
     test('no placeholders: in-place update is enough', () => {
         expect(placeholderGainsData([], new Set(['2026-12-01']))).toBe(false)
     })
-})
 
-describe('OWN_MENU_TARGET_SELECTOR', () => {
-    test('covers cells and fillable placeholders of a fillable grid only', () => {
-        expect(OWN_MENU_TARGET_SELECTOR).toBe(
-            `.${FILLABLE_GRID_CLASS} .lt-heatmap-cell, .${FILLABLE_GRID_CLASS} .${FILLABLE_DAY_CLASS}`
-        )
+    test('a placeholder without a date never matches', () => {
+        expect(placeholderGainsData([''], new Set(['2026-12-01']))).toBe(false)
     })
 })

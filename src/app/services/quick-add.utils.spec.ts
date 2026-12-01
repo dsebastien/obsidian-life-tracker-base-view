@@ -280,6 +280,12 @@ describe('noApplicablePropertiesMessage', () => {
         )
     })
 
+    test('opened from a heatmap with groups: still names the property, not the opt-in', () => {
+        const message = noApplicablePropertiesMessage('Session', true, 'Push-ups')
+        expect(message).toContain('"Push-ups" does not apply to Session')
+        expect(message).not.toContain('No quick-add properties')
+    })
+
     test('grouped destinations name the note', () => {
         expect(noApplicablePropertiesMessage('Session', true, null)).toBe(
             'No quick-add properties apply to Session.'
