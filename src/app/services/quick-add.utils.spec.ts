@@ -4,6 +4,7 @@ import {
     applyQuickAddAction,
     findQuickAddDefinition,
     isShownInQuickAdd,
+    noApplicablePropertiesMessage,
     parseQuickAddParams,
     resolveQuickAddDate,
     type QuickAddAction
@@ -262,5 +263,32 @@ describe('append', () => {
             })
             expect(result.ok).toBe(false)
         }
+    })
+})
+
+describe('noApplicablePropertiesMessage', () => {
+    test('opened from a heatmap: names the property and its note filtering', () => {
+        const message = noApplicablePropertiesMessage('2026-12-01', false, 'Mood')
+        expect(message).toContain('"Mood" does not apply to 2026-12-01')
+        expect(message).toContain('note filtering')
+        expect(message).not.toContain('Show in quick add')
+    })
+
+    test('quick add without a property: points at the opt-in', () => {
+        expect(noApplicablePropertiesMessage('2026-12-01', false, null)).toContain(
+            'Turn on "Show in quick add"'
+        )
+    })
+
+    test('opened from a heatmap with groups: still names the property, not the opt-in', () => {
+        const message = noApplicablePropertiesMessage('Session', true, 'Push-ups')
+        expect(message).toContain('"Push-ups" does not apply to Session')
+        expect(message).not.toContain('No quick-add properties')
+    })
+
+    test('grouped destinations name the note', () => {
+        expect(noApplicablePropertiesMessage('Session', true, null)).toBe(
+            'No quick-add properties apply to Session.'
+        )
     })
 })

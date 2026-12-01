@@ -133,6 +133,41 @@ Best for: Daily patterns over time
 
 **Streak stats**: a compact row below the legend shows your current streak, best streak, and total active periods. A period counts toward a streak when it has a recorded value other than 0 (matching the heatmap rendering, where 0 on a 0-based scale shows as empty). The current streak still counts if today's data isn't captured yet. Toggle the row with the **Show streak stats** view option.
 
+#### Fill in a day from the heatmap
+
+On a daily heatmap you can log the heatmap's property for any day without
+opening its note:
+
+- **Click an empty day** (a day with no note in the view): quick add opens on
+  that date, showing only the heatmap's property. Hovering an empty day says
+  "Click to fill in".
+- **Click a day that has a note**: it opens the note, as before, even when that
+  note has no value for the property yet. To fill such a day in, use its menu.
+- **Right-click a day** (long-press on a phone or tablet): a menu with **Fill
+  in**, plus **Open note** when the day has a note.
+- **On touch**, the first tap on an empty day shows its date and "Tap again to
+  fill in"; the second tap opens quick add.
+- With **Show empty values** off, days without a value are blank gaps in the
+  grid; they can still be clicked or tapped (an empty day is filled in, a day
+  with a note opens it), and the day shows up as soon as it has a value.
+
+Things to know:
+
+- The heatmap's property is shown even when it is not marked **Show in quick
+  add**: opening it from its own heatmap is the request.
+- The value is written where quick add writes it: the daily note for that date
+  (or the note of the property's [capture target](property-capture.md#capture-targets)),
+  found the same way as **Capture today**. It is not necessarily the note behind
+  the cell. When that note doesn't exist yet, quick add offers to create it if
+  **Create missing notes when capturing** is on.
+- If the property's note filtering excludes that day's daily note, quick add says
+  so instead of showing an editor.
+- Only daily heatmaps: a weekly or monthly cell has no single date to fill. A
+  property without a property definition can't be filled in (there is no editor
+  for it), so its heatmap behaves as before.
+- Right-clicking a day opens the day's menu, not the card menu: right-click the
+  card's title, legend or streak row for the card menu.
+
 ### Tag Cloud
 
 Best for: Text/tag frequency

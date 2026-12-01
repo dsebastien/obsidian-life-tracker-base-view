@@ -162,6 +162,11 @@ Which properties appear is set per property with **Show in quick add**
 (Settings → Life Tracker → property definitions). It is off by default: pick
 the few things you log often, so the panel stays short.
 
+Quick add also opens from a daily heatmap: click an empty day, or right-click a
+day and pick **Fill in**. It then shows only that heatmap's property for that
+date, even when the property is not marked **Show in quick add**. See
+[Fill in a day from the heatmap](visualizations.md#fill-in-a-day-from-the-heatmap).
+
 ### Quick-add links
 
 A link logs a value with no panel at all. Put one on your phone's home screen
