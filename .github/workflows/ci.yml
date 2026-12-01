@@ -37,12 +37,8 @@ jobs:
             # Note that `bun audit fix` cannot rewrite a pin declared in the
             # `overrides` block of package.json — if a fix is blocked there, correct
             # the override by hand.
-            # GHSA-ghv9-86vm-4v8m (cross-spawn 7.0.6, Windows batch files): development only,
-            # through eslint, which spawns no batch file. The fix, cross-spawn 7.1.2, is younger
-            # than bunfig.toml's minimumReleaseAge until 2026-12-02 04:00 UTC. Then add the
-            # override "cross-spawn": "7.1.2", run bun install, and drop this ignore.
             - name: Audit dependencies
-              run: bun audit --audit-level=high --ignore GHSA-ghv9-86vm-4v8m
+              run: bun audit --audit-level=high
 
             - name: Type check
               run: bun run tsc
