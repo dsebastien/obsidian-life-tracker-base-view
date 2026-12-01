@@ -39,3 +39,19 @@ describe('StarterKitService.listNoteTypes', () => {
         expect(noteType?.tags).toEqual(['zone/journal'])
     })
 })
+
+describe('StarterKitService.listNoteTypes — for link resolution', () => {
+    test('lists every note type, with or without properties', () => {
+        const daily = {
+            ...STRENGTH,
+            id: 'nt-daily',
+            name: 'Daily',
+            properties: [{ name: 'mood', type: 'number' }]
+        }
+        const noteTypes = new StarterKitService(appWith([STRENGTH, daily])).listNoteTypes()
+        expect(noteTypes.map((noteType) => [noteType.id, noteType.properties.length])).toEqual([
+            ['nt-strength', 0],
+            ['nt-daily', 1]
+        ])
+    })
+})

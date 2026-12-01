@@ -74,6 +74,36 @@ structure from their last sync and behave like any other definition. The setting
 UI says so, and offers unlink. Nothing is ever deleted because Starter Kit went
 away.
 
+## Links from another vault (issue #190)
+
+Definitions imported from another vault (the kit's Life Tracker definitions)
+carry that vault's ids. A vault whose note types were created separately has
+the same types and properties under other ids.
+
+- `resolveLink` (pure, `starter-kit.utils.ts`): by id as before; only when the
+  stored note type id exists in no Starter Kit note type, by note type name
+  (case-insensitive, exactly one type), then property id, then property name
+  inside that type. Result: `id`, `name` or `broken` with a reason.
+- Note types (id + name) come from `StarterKitService.listNoteTypes()`, which
+  includes types without properties: an existing id is never overridden, and
+  a same-named type without properties makes the name ambiguous.
+- `resolveLinks` resolves all definitions at once: id matches claim their
+  source first, then name matches in order; a name match on a claimed source
+  is broken (`source-already-linked`), so the rewrite never copies another
+  definition's link.
+- `syncLinkedDefinitions`, `findBrokenLinks` and `planImport` use it. Sync
+  applies a name match's structure but keeps the stored link.
+- `rewriteNameMatchedLinks` rewrites the ids. Offered once per load in one
+  notice with one button (`LifeTrackerPlugin.reportStarterKitLinks`), and as a
+  banner on the settings page. The same notice counts broken links, only when
+  their set changed since the last load (`brokenLinksFingerprint`, stored in
+  `starterKitBrokenLinks`).
+- Settings, **Linked properties**: each broken link says why
+  (`describeBrokenLink`); name matches say so.
+- Not covered: capture targets store only a note type id (no name), and the
+  automatic target rule compares the stored link id, so it works after the
+  rewrite only. `dailyNoteTypeId` is the same.
+
 ## Steps
 
 1. `starter-kit.types.ts` — `StarterKitPropertyLink`, the read-only shapes Life

@@ -153,7 +153,11 @@ export class StarterKitService {
         }
     }
 
-    /** Note types defined in Starter Kit, or an empty list when unavailable */
+    /**
+     * Note types defined in Starter Kit, or an empty list when unavailable.
+     * Includes types without properties, which link resolution needs: they
+     * own their id and count for a name (issue #190).
+     */
     listNoteTypes(): StarterKitNoteType[] {
         const api = this.getApi()
         if (!api) return []

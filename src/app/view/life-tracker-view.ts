@@ -2682,6 +2682,7 @@ export class LifeTrackerView extends BasesView implements FileProvider {
 
             case 'confetti-setting-changed':
             case 'capture-targets-changed':
+            case 'starter-kit-broken-links-changed':
                 // These don't affect the visualization view, no refresh needed
                 break
 

@@ -1,12 +1,15 @@
 import { Notice, Setting } from 'obsidian'
 import type { LifeTrackerPlugin } from '../plugin'
+import { log } from '../../utils'
 import { getPropertyDisplayLabel, type PropertyDefinition } from '../types'
 import {
     applyImportPlan,
-    findOrphanedLinks,
+    describeBrokenLink,
     planImport,
+    resolveLinks,
     type ImportAction,
     type ImportPlanEntry,
+    type LinkResolution,
     type StarterKitSource
 } from '../services/starter-kit.utils'
 
@@ -149,7 +152,11 @@ export class StarterKitSection {
      * its rows.
      */
     private renderImportList(containerEl: HTMLElement, sources: StarterKitSource[]): void {
-        const plan = planImport(sources, this.plugin.settings.propertyDefinitions)
+        const plan = planImport(
+            sources,
+            this.plugin.settings.propertyDefinitions,
+            this.plugin.starterKit.listNoteTypes()
+        )
         const planBySource = new Map(
             plan.map((entry) => [StarterKitSection.keyOf(entry.source), entry])
         )
@@ -368,7 +375,9 @@ export class StarterKitSection {
 
     /**
      * Existing links, so it is always visible where a definition's structure
-     * comes from — including when its source has gone missing.
+     * comes from — including when its source has gone missing, and why
+     * (issue #190). Links found by note type name get one action that rewrites
+     * their stored ids.
      */
     private renderExistingLinks(containerEl: HTMLElement, sources: StarterKitSource[]): void {
         const linked = this.plugin.settings.propertyDefinitions.filter(
@@ -378,31 +387,73 @@ export class StarterKitSection {
 
         containerEl.createEl('h4', { text: 'Linked properties' })
 
-        const orphanIds = new Set(
-            findOrphanedLinks(linked, sources).map((definition) => definition.id)
-        )
+        // Without Starter Kit every link is unresolved; no per-link reason then
+        const available = sources.length > 0
+        const resolutions = resolveLinks(linked, sources, this.plugin.starterKit.listNoteTypes())
+
+        const nameMatched = [...resolutions.values()].filter(
+            (resolution) => resolution.kind === 'name'
+        ).length
+        if (available && nameMatched > 0) {
+            this.renderNameMatchBanner(containerEl, nameMatched)
+        }
 
         for (const definition of linked) {
-            this.renderLinkRow(containerEl, definition, orphanIds.has(definition.id))
+            this.renderLinkRow(
+                containerEl,
+                definition,
+                resolutions.get(definition.id) ?? null,
+                available
+            )
         }
+    }
+
+    private renderNameMatchBanner(containerEl: HTMLElement, count: number): void {
+        const banner = containerEl.createDiv({ cls: 'lt-starter-kit-banner' })
+        banner.createEl('strong', {
+            text: `${count} linked propert${count === 1 ? 'y' : 'ies'} matched by note type name`
+        })
+        banner.createEl('p', {
+            cls: 'lt-settings-description',
+            text: 'Their stored Starter Kit ids do not exist in this vault, so they were found by note type and property name. Update the stored ids to match by ID from now on.'
+        })
+        const button = banner.createEl('button', { cls: 'mod-cta', text: 'Update stored ids' })
+        button.addEventListener('click', () => {
+            void this.plugin
+                .rewriteStarterKitLinkIds()
+                .then(() => {
+                    this.requestRerender()
+                })
+                .catch((error: unknown) => {
+                    log('Could not update Starter Kit ids', 'warn', error)
+                })
+        })
     }
 
     private renderLinkRow(
         containerEl: HTMLElement,
         definition: PropertyDefinition,
-        orphaned: boolean
+        resolution: LinkResolution | null,
+        available: boolean
     ): void {
         const link = definition.starterKitLink
         if (!link) return
 
         const origin = link.noteTypeName || 'Global properties'
+        let desc = `${origin} → ${link.propertyName}`
+        const orphaned = !resolution || resolution.kind === 'broken'
+        if (!available || !resolution) {
+            desc +=
+                ' · not found in Starter Kit right now; still working with its last known structure'
+        } else if (resolution.kind === 'broken') {
+            desc += ` · not found: ${describeBrokenLink(link, resolution.reason)}; still working with its last known structure`
+        } else if (resolution.kind === 'name') {
+            desc += ' · matched by name (stored ids differ)'
+        }
+
         const setting = new Setting(containerEl)
             .setName(getPropertyDisplayLabel(definition))
-            .setDesc(
-                orphaned
-                    ? `${origin} → ${link.propertyName} · not found in Starter Kit right now; still working with its last known structure`
-                    : `${origin} → ${link.propertyName}`
-            )
+            .setDesc(desc)
 
         if (orphaned) {
             setting.settingEl.addClass('lt-starter-kit-orphaned')
