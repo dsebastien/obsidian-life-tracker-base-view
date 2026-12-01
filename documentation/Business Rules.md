@@ -55,13 +55,13 @@ Custom filename date patterns (issue #139) let users map their own naming conven
 
 ## Heatmap Fill-In
 
-- Issue #201. On a daily heatmap, a day can be filled in for the heatmap's property: click (or Enter on) an empty day, or "Fill in" from the day's menu. It opens quick add on that date showing only that property
+- Issue #201. On a daily heatmap, a day can be filled in for the heatmap's property: click an empty day (a day with no note behind it, whether drawn as a cell or a placeholder), or "Fill in" from the day's menu. It opens quick add on that date showing only that property. Enter works on an empty cell (focusable when `showEmptyValues` is on); placeholders are not focusable. A day whose note exists but has no value still opens the note on click
 - Only when the heatmap's property has a property definition (it supplies the editor) and the granularity is daily (a weekly or monthly cell has no single date). Otherwise the heatmap behaves as before
 - The heatmap path bypasses the `showInQuickAdd` opt-in: the clicked heatmap's property is shown even when it is not marked for quick add. Note filtering (mappings) still applies; when it excludes the day's daily note, the panel names the property and its note filtering, not "Show in quick add"
 - Fill-in writes through the Capture Today resolution (the day's daily note, or the property's capture target note), like any quick add. It does not write to the note(s) behind the clicked cell, which can differ (e.g. a non-daily note anchored on that date)
 - A day with notes still opens them on click; fill-in for such a day is in its menu only
 - Day menu: right-click, or a long press on touch (500 ms, cancelled by a move over 10 px). Entries: "Fill in", plus "Open note" when the day has notes. It replaces the card's right-click menu on that day: the card menu is not reachable from a daily heatmap cell or placeholder, only from the rest of the card (title, legend, streak row, gaps)
-- One menu per press: the card's long press ignores touches that start on such a day, and a native `contextmenu` arriving within 1 s of a long-press day menu (Android) is ignored. The click on finger lift after a long press is ignored
+- One menu per press: the card's long press ignores touches that start on such a day, and a native `contextmenu` arriving within 1 s of a long-press day menu (Android) is ignored. A click within that same 1 s (the finger lift after a long press) is ignored too; a new touch clears the window
 - Hover hint on an empty fillable day: "Click to fill in"
 
 ## Visualization Types

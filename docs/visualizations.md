@@ -138,16 +138,18 @@ Best for: Daily patterns over time
 On a daily heatmap you can log the heatmap's property for any day without
 opening its note:
 
-- **Click an empty day**: quick add opens on that date, showing only the
-  heatmap's property. Hovering an empty day says "Click to fill in".
+- **Click an empty day** (a day with no note in the view): quick add opens on
+  that date, showing only the heatmap's property. Hovering an empty day says
+  "Click to fill in".
+- **Click a day that has a note**: it opens the note, as before, even when that
+  note has no value for the property yet. To fill such a day in, use its menu.
 - **Right-click a day** (long-press on a phone or tablet): a menu with **Fill
-  in**, plus **Open note** when the day already has one. Clicking a day with data
-  still opens its note directly.
+  in**, plus **Open note** when the day has a note.
 - **On touch**, the first tap on an empty day shows its date and "Tap again to
   fill in"; the second tap opens quick add.
-- With **Show empty dates** off, empty days are blank gaps in the grid; they can
-  still be clicked or tapped to fill them in, and the day shows up as soon as it
-  has a value.
+- With **Show empty values** off, days without a value are blank gaps in the
+  grid; they can still be clicked or tapped (an empty day is filled in, a day
+  with a note opens it), and the day shows up as soon as it has a value.
 
 Things to know:
 

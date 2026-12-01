@@ -110,9 +110,12 @@ only _inspects_ it: the tooltip appears and nothing else happens. Tap the same
 point or cell again to open the note behind it. Heatmap tooltips say "Tap again
 to open" while that second tap is expected.
 
-On a daily heatmap, an empty day works the same way: the first tap shows its
-date and "Tap again to fill in", the second opens quick add for that day (see
+On a daily heatmap, an empty day (a day with no note) works the same way: the
+first tap shows its date and "Tap again to fill in", the second opens quick add
+for that day (see
 [Fill in a day from the heatmap](visualizations.md#fill-in-a-day-from-the-heatmap)).
+A day whose note exists but has no value for the property opens the note; fill
+it in from its menu.
 A long press on a day opens the day's menu (**Fill in**, **Open note**); long-press
 the card's title or legend for the card menu.
 
