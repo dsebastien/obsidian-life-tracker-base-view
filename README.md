@@ -67,12 +67,13 @@ You can find more details and background information here: https://www.knowii.ne
 - **Empty states**: helpful messages when data is missing or misconfigured
 - **Confetti celebration**: optional animation when completing property capture
 - **Quick add**: log a value in one tap: a panel with the counters and checkboxes you pick, or an `obsidian://` link you can put on your phone's home screen to add a glass of water without opening anything
+- **Fill in a day from its heatmap**: click an empty day on a daily heatmap to log that property for that day, or right-click (long-press on a phone) any day for **Fill in** and **Open note**
 - **Auto-advance**: optionally jump to the next property as soon as you pick a value from a dropdown, emoji button, or checkbox
 - **Goals and targets**: set a goal per visualization — "3 days a week", "150 reps a week", "at most 80 kg" — and see progress against it; with a running total the target line accumulates alongside the data. "Days with a value" counts a day once, even when two notes share it
 - **Personal records**: properties with a polarity show their personal best (🏆) on charts and heatmaps, and beating it pops a "New record!" notice — checkbox properties show a completion rate (✅ 42/90 days) instead, since their best is always "true"
 - **Progress ring**: circular progress toward a target for the period you're in, color-coded, with the hit rate and recent trend underneath
 - **High contrast mode**: maximum-contrast rendering (thick borders, strong colors, nothing dimmed) for users who need high visibility
-- **Mobile support**: responsive grid (becomes cards view on smaller screens), mobile-friendly data entry modal, tap a chart point or heatmap cell to inspect it and tap again to open the note
+- **Mobile support**: responsive grid (becomes cards view on smaller screens), mobile-friendly data entry modal, tap a chart point or heatmap cell to inspect it and tap again to open the note (or, on an empty day of a daily heatmap, to fill it in)
 
 ## Screenshots
 
@@ -100,6 +101,8 @@ Adjust layout options including number of columns, empty date display, default c
 
 ![Customize visualizations](documentation/screenshots/customize-visualizations.png)
 Right-click any card to change visualization type, configure scale (auto-detect or preset ranges like 0-1, 0-5, 0-10, 0-100), value format (number or duration), how outliers are handled, color scheme, reference lines, aggregation method (average or sum — useful when multiple entries share a date, e.g. summing workout calories per day), a moving average for line/area charts (7/14/30 periods; it becomes the main line and the raw values fade behind it), whether outliers are left out of that average and the trend, whether the line breaks across long gaps, and a running total for line/area charts (plots the cumulative total — 20, 15, 30 pages read becomes 20 → 35 → 65 — to track progress toward a long-term goal), add another visualization for the same property, maximize, export the chart as a PNG image or the displayed data as CSV (saved to your attachment folder), or reset configuration. Line, bar, and area charts also show a small trend arrow (↑/↓/→) next to the title comparing recent periods against the previous ones — hover it for the percentage change. Set the property's **value direction** and the arrow turns green when the metric is improving and red when it is worsening.
+
+On a daily heatmap, right-clicking a day opens that day's menu (**Fill in**, **Open note**) instead: right-click the card's title or legend to reach the card menu.
 
 ### Goals and progress rings
 
@@ -145,6 +148,8 @@ Use the "Life Tracker: Capture today" command to jump straight to today's daily 
 ### Quick Add
 
 For logging one value fast (a glass of water, a pushup set, a checkbox), use **Life Tracker: Quick add** or the ribbon icon. It opens a small panel listing the properties you marked **Show in quick add**, each with its −/+ buttons, toggle or emoji buttons. Each tap saves immediately. Turn on **Descriptions in quick add** (Settings → Capture) to see each property's description under its name. With a daily note open, it edits that day; otherwise today. Use ‹ › to switch days. When some properties go to a [capture target](#capture-targets), the panel groups them by note.
+
+You can also fill in a day straight from a daily heatmap: click an empty day (or right-click any day and pick **Fill in**). Quick add opens on that date with only the heatmap's property, even when that property is not marked **Show in quick add**. The value goes into that day's daily note (or the note of the property's capture target), like any quick add. See [the guide](docs/visualizations.md#fill-in-a-day-from-the-heatmap).
 
 For true one-tap logging, use a link:
 

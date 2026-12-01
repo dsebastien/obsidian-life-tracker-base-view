@@ -110,7 +110,14 @@ only _inspects_ it: the tooltip appears and nothing else happens. Tap the same
 point or cell again to open the note behind it. Heatmap tooltips say "Tap again
 to open" while that second tap is expected.
 
-With a mouse, a single click still opens the note straight away.
+On a daily heatmap, an empty day works the same way: the first tap shows its
+date and "Tap again to fill in", the second opens quick add for that day (see
+[Fill in a day from the heatmap](visualizations.md#fill-in-a-day-from-the-heatmap)).
+A long press on a day opens the day's menu (**Fill in**, **Open note**); long-press
+the card's title or legend for the card menu.
+
+With a mouse, a single click still opens the note (or fills in the empty day)
+straight away.
 
 ### Animation Controls
 
@@ -130,6 +137,10 @@ Right-click any visualization card to access:
 - **Remove visualization**: Delete this visualization (if multiple exist)
 - **Maximize**: Expand to full view
 - **Reset**: Clear configuration and return to selection
+
+On a daily heatmap, right-clicking (or long-pressing) a day opens that day's
+menu instead: **Fill in**, plus **Open note** when the day has one. Right-click
+the card's title, legend or streak row to reach the card menu.
 
 ## Goals and Targets
 

@@ -50,6 +50,19 @@ Custom filename date patterns (issue #139) let users map their own naming conven
 - The span is computed from the date anchors of all entries left after time-frame filtering, before any per-property value filtering.
 - The span can only widen, never narrow: data points outside the view range are still drawn.
 - `showEmptyValues` still governs whether periods without data render as cells or as blank placeholders — it never changes the span.
+- On a daily heatmap that can fill days (see Heatmap Fill-In), placeholders are interactive: they take hover, click and the day menu, with a pointer cursor. Otherwise (weekly and coarser, or no fill-in) they stay inert: no pointer events, no pointer cursor.
+- A placeholder that gains a value is turned into a cell by a full re-render of that heatmap (the in-place update only patches existing cells), keeping the horizontal scroll position.
+
+## Heatmap Fill-In
+
+- Issue #201. On a daily heatmap, a day can be filled in for the heatmap's property: click (or Enter on) an empty day, or "Fill in" from the day's menu. It opens quick add on that date showing only that property
+- Only when the heatmap's property has a property definition (it supplies the editor) and the granularity is daily (a weekly or monthly cell has no single date). Otherwise the heatmap behaves as before
+- The heatmap path bypasses the `showInQuickAdd` opt-in: the clicked heatmap's property is shown even when it is not marked for quick add. Note filtering (mappings) still applies; when it excludes the day's daily note, the panel names the property and its note filtering, not "Show in quick add"
+- Fill-in writes through the Capture Today resolution (the day's daily note, or the property's capture target note), like any quick add. It does not write to the note(s) behind the clicked cell, which can differ (e.g. a non-daily note anchored on that date)
+- A day with notes still opens them on click; fill-in for such a day is in its menu only
+- Day menu: right-click, or a long press on touch (500 ms, cancelled by a move over 10 px). Entries: "Fill in", plus "Open note" when the day has notes. It replaces the card's right-click menu on that day: the card menu is not reachable from a daily heatmap cell or placeholder, only from the rest of the card (title, legend, streak row, gaps)
+- One menu per press: the card's long press ignores touches that start on such a day, and a native `contextmenu` arriving within 1 s of a long-press day menu (Android) is ignored. The click on finger lift after a long press is ignored
+- Hover hint on an empty fillable day: "Click to fill in"
 
 ## Visualization Types
 
@@ -401,7 +414,7 @@ When the "Capture properties" command is invoked from a custom base view (Life T
 - Issue #122. A panel (command "Quick add" + ribbon icon) listing one day's quick-add properties at once, each saved as it changes; no Next / Done. The capture carousel stays the place for a full check-in
 - Panel day: the open note's date when it is a daily note (back-filling in place), today otherwise. ‹ › step one day; a "Today" button appears on any other day
 - Day lookup is the Capture Today resolution (custom pattern beats built-in, then freshest), for any date. A missing note offers creation through the same opt-in, confirmed flow (`createMissingNotes`); nothing is created silently
-- `showInQuickAdd` on a property definition is **opt-in**: only `true` shows it; absent means hidden. A type default (all numbers and checkboxes) produced a 71-row panel in a real vault with synced health metrics. The panel also respects note filtering (mappings)
+- `showInQuickAdd` on a property definition is **opt-in**: only `true` shows it; absent means hidden. A type default (all numbers and checkboxes) produced a 71-row panel in a real vault with synced health metrics. The panel also respects note filtering (mappings). Exception: opened from a daily heatmap, the panel shows only that heatmap's property, opted in or not (see Heatmap Fill-In)
 - Opt-in setting `showQuickAddDescriptions`, off by default: each row shows the property's description under its name, line breaks kept. Off keeps the panel short
 - Panel saves follow Data Entry Safety: invalid values are not written, pending debounced edits are flushed before a day change or close
 - Link `obsidian://life-tracker-quick-add?property=<name>&<action>[&date=YYYY-MM-DD]` applies one action with no UI. Actions: `increment[=n]`, `decrement[=n]` (numbers), `toggle` (checkboxes), `set=<value>` (any non-list type). Exactly one action. A bare increment/decrement moves one step like the −/+ buttons; an explicit amount adds to the current value (empty = 0). Results are clamped to the range, then validated; invalid writes are refused with a notice
@@ -504,6 +517,7 @@ When the "Capture properties" command is invoked from a custom base view (Life T
 - The pointer type is read from `pointerdown` on the canvas / heatmap grid, so a device switching between mouse and touch behaves correctly without any setting.
 - Tapping a different target re-arms that one instead of navigating; a re-render disarms.
 - Heatmap tooltips replace their subtitle with "Tap again to open" while a cell is armed, so the two-step interaction is discoverable where hover does not exist.
+- On a daily heatmap that can fill days, an empty day (cell or placeholder) is a target too: the first tap arms it with "Tap again to fill in", the second tap opens quick add for that day (see Heatmap Fill-In). Mouse and keyboard fill it in straight away.
 
 ## Reduced Motion
 
