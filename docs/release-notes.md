@@ -1,5 +1,26 @@
 # Release Notes
 
+## 3.7.0 (2026-12-01)
+
+### Features
+
+- **plugin:** empty heatmap days can be filled in too
+- **plugin:** fill in a day from the heatmap
+- **plugin:** fill in only the heatmap's property
+- **plugin:** optionally show property descriptions in quick add
+
+### Bug Fixes
+
+- **plugin:** explain a heatmap property that does not apply in quick add
+- **plugin:** fall back to note type and property names when starter kit ids do not match
+- **plugin:** keep heatmap month labels on one line in embeds
+- **plugin:** keep record notice and scroll state when a filled day re-renders
+- **plugin:** make heatmap day fill-in safe on touch and with hidden empty days
+- **plugin:** never let a name match claim a starter kit property another link owns
+- **plugin:** no vertical scrollbar on heatmaps
+- **plugin:** pair the frame cancel with its window and name the settings page as shown
+- **plugin:** show the day navigation arrows in quick add and capture, references [#144](https://github.com/dsebastien/obsidian-life-tracker-base-view/issues/144)
+
 ## 3.6.1 (2026-11-15)
 
 ### Bug Fixes

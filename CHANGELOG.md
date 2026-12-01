@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.7.0](https://github.com/dsebastien/obsidian-life-tracker-base-view/compare/3.6.1...3.7.0) (2026-12-01)
+
+### Features
+
+* **plugin:** empty heatmap days can be filled in too ([6353d41](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/6353d418271b90d35211b5cf585950eab495ccec))
+* **plugin:** fill in a day from the heatmap ([65e71bb](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/65e71bb1c9ee08d106da1fa51e354d319e3cd241))
+* **plugin:** fill in only the heatmap's property ([c877d19](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/c877d1944000428653e10f0469121fe7cbd7d8e4))
+* **plugin:** optionally show property descriptions in quick add ([31d1600](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/31d1600852a77d0d067657475ce01c64c6076897)), closes [#195](https://github.com/dsebastien/obsidian-life-tracker-base-view/issues/195)
+
+### Bug Fixes
+
+* **plugin:** explain a heatmap property that does not apply in quick add ([90acdca](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/90acdcaf24d3eb2739fda8ea7073ed00826de330))
+* **plugin:** fall back to note type and property names when starter kit ids do not match ([e6f946a](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/e6f946a76c3308193dbb1bc9b7b40c17412bdc15)), closes [#190](https://github.com/dsebastien/obsidian-life-tracker-base-view/issues/190)
+* **plugin:** keep heatmap month labels on one line in embeds ([8f49c7a](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/8f49c7a1edf78179a4c64821cea8ddde211add5a))
+* **plugin:** keep record notice and scroll state when a filled day re-renders ([d91f9cc](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/d91f9cc1963cd8f57be518b4a63ed3c0e2c4e193))
+* **plugin:** make heatmap day fill-in safe on touch and with hidden empty days ([dea0b1d](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/dea0b1d485077b7fd9bafb019a36044d61e75b57))
+* **plugin:** never let a name match claim a starter kit property another link owns ([ada2666](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/ada2666347edd3be2e58d848c8ca59a41388d14e))
+* **plugin:** no vertical scrollbar on heatmaps ([6940e3a](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/6940e3a23a8299aa80df9ba62fe2070a3d2d7382))
+* **plugin:** pair the frame cancel with its window and name the settings page as shown ([976d33c](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/976d33c89ffed002f8768342b58f71d8dde9ee2e))
+* **plugin:** show the day navigation arrows in quick add and capture ([fcecc52](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/fcecc52e932fcdf194ee0ec76df48c0fb51175c2)), closes [#197](https://github.com/dsebastien/obsidian-life-tracker-base-view/issues/197), references [#144](https://github.com/dsebastien/obsidian-life-tracker-base-view/issues/144)
+
 ## [3.6.1](https://github.com/dsebastien/obsidian-life-tracker-base-view/compare/3.6.0...3.6.1) (2026-11-15)
 
 ### Bug Fixes
@@ -881,6 +902,7 @@ Claude-Session: https://claude.ai/code/session_01LM4hi11kohPVqgZNLpjRgh
 * **all:** removed animations for heatmaps (nok) ([1178a1f](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/1178a1ffe084166921f56e08c4d1f77126a9fe5c))
 * **all:** updated build to also take care of the CSS with Tailwind ([4091553](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/4091553d491051d4d8874438555fa49f8d0787ae))
 * **build:** handle copying manifest.json and versions.js in the build script ([4aff9ff](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/4aff9ff22ea4b9ccb6a735e56e6db3d499b91948))
+
 
 
 
