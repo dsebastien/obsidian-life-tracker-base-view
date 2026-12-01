@@ -83,8 +83,6 @@ export class HeatmapVisualization extends BaseVisualization {
      * `contextmenu` for the same press, which must not open a second menu
      */
     private cellMenuOpenedByTouchAt: number | null = null
-    /** A long press opened a day's menu: the click on finger lift is ignored */
-    private suppressNextClick = false
     /**
      * Period the view covers, independent of which dates carry a value. Keeps
      * the grid spanning the whole selected range for optional properties
@@ -111,6 +109,15 @@ export class HeatmapVisualization extends BaseVisualization {
      * Render the heatmap with data
      */
     override render(data: VisualizationDataPoint[]): void {
+        this.renderAll(data, false)
+    }
+
+    /**
+     * Full render. `mayAnnounceRecord` is true when the render stands in for a
+     * data update (see `renderKeepingScroll`), so a new record is still
+     * celebrated; a first render never announces.
+     */
+    private renderAll(data: VisualizationDataPoint[], mayAnnounceRecord: boolean): void {
         log(`Rendering heatmap for ${this.displayName}`, 'debug')
 
         log('Heatmap data', 'debug', data)
@@ -191,7 +198,7 @@ export class HeatmapVisualization extends BaseVisualization {
         this.renderStreakStats()
 
         // Personal record chip (issue #56) — first render never announces
-        this.renderRecordInfo(data, false)
+        this.renderRecordInfo(data, mayAnnounceRecord)
 
         // Scroll horizontally to the end so the freshest data is visible.
         // Defer to next frame so the browser has computed layout/scrollWidth.
@@ -348,15 +355,19 @@ export class HeatmapVisualization extends BaseVisualization {
 
     /**
      * Full render that keeps the horizontal scroll position: filling in an old
-     * day must not jump the heatmap back to its end
+     * day must not jump the heatmap back to its end. It replaces an update, so
+     * a new personal record is still announced.
      */
     private renderKeepingScroll(data: VisualizationDataPoint[]): void {
         const wasAtEnd = this.wasScrolledToEnd
         const scrollLeft = this.scrollEl?.scrollLeft ?? null
-        this.render(data)
+        this.renderAll(data, true)
 
         const scrollEl = this.scrollEl
         if (wasAtEnd || scrollLeft === null || !scrollEl) return
+        // render() assumed "at the end"; restoring scrollLeft 0 fires no
+        // scroll event to correct it, and a resize would then jump to the end
+        this.wasScrolledToEnd = false
         if (this.pendingScrollFrame !== null) {
             window.cancelAnimationFrame(this.pendingScrollFrame)
         }
@@ -658,10 +669,7 @@ export class HeatmapVisualization extends BaseVisualization {
         }
         const onClick = (event: MouseEvent): void => {
             // The finger lift that ends a long press is not a tap
-            if (this.suppressNextClick) {
-                this.suppressNextClick = false
-                return
-            }
+            if (isDuplicateMenu(this.cellMenuOpenedByTouchAt, Date.now())) return
             const cell = cellFrom(event)
             if (cell) this.handleCellClick(cell, event)
         }
@@ -676,12 +684,10 @@ export class HeatmapVisualization extends BaseVisualization {
             pressTimer = null
             pressStart = null
         }
-        const onPointerDown = (): void => {
-            // A new interaction: a click left over from a long press is gone
-            this.suppressNextClick = false
-        }
         const onTouchStart = (event: TouchEvent): void => {
             cancelPress()
+            // A new press: the previous long press no longer suppresses anything
+            this.cellMenuOpenedByTouchAt = null
             const touch = event.touches[0]
             const cell = cellFrom(event)
             if (!cell || !touch || event.touches.length > 1 || !this.canFillDays()) return
@@ -692,7 +698,6 @@ export class HeatmapVisualization extends BaseVisualization {
                 pressStart = null
                 if (this.openCellMenu(cell, position)) {
                     this.cellMenuOpenedByTouchAt = Date.now()
-                    this.suppressNextClick = true
                 }
             }, LONG_PRESS_MS)
         }
@@ -729,7 +734,6 @@ export class HeatmapVisualization extends BaseVisualization {
 
         this.touchNavigation.observe(gridEl)
 
-        gridEl.addEventListener('pointerdown', onPointerDown)
         gridEl.addEventListener('touchstart', onTouchStart, { passive: true })
         gridEl.addEventListener('touchmove', onTouchMove, { passive: true })
         gridEl.addEventListener('touchend', cancelPress)
@@ -744,7 +748,6 @@ export class HeatmapVisualization extends BaseVisualization {
 
         this.detachListeners = (): void => {
             cancelPress()
-            gridEl.removeEventListener('pointerdown', onPointerDown)
             gridEl.removeEventListener('touchstart', onTouchStart)
             gridEl.removeEventListener('touchmove', onTouchMove)
             gridEl.removeEventListener('touchend', cancelPress)
