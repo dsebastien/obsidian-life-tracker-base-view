@@ -53,9 +53,12 @@ Life Tracker never matches by name when the stored note type id exists, and a
 property of the same name in another note type is a different property.
 
 Under **Linked properties**, a link that matches nothing says why: no note type
-with that name, several note types with that name, or no such property in the
-note type. The property keeps its last known structure. Fix the name in the
-Starter Kit, or unlink it and import it again.
+with that name, several note types with that name, no such property in the
+note type, or that property is already linked to another definition (each
+Starter Kit property feeds one definition). The property keeps its last known
+structure. Fix the name in the Starter Kit, or unlink it and import it again.
+At startup, a notice counts these links only when they changed since the last
+start.
 
 ### High Contrast
 

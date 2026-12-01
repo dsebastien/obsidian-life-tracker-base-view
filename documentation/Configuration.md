@@ -15,6 +15,7 @@ Stored in plugin data, applies to all views.
 | `createMissingNotes`    | boolean                       | `false` | Offer to create a missing note when capturing                |
 | `dailyNoteTypeId`       | string                        | `''`    | Starter Kit note type used to create daily notes             |
 | `captureTargets`        | CaptureTarget[]               | `[]`    | Destinations other than the daily note (see below)           |
+| `starterKitBrokenLinks` | string                        | `''`    | Broken Starter Kit links at the last load (notice on change) |
 
 ### Capture targets
 

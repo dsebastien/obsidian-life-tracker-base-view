@@ -116,6 +116,13 @@ export interface PluginSettings {
      * property going to the daily note.
      */
     captureTargets: CaptureTarget[]
+
+    /**
+     * Which Starter Kit links were broken at the last load (sorted definition
+     * ids and reasons, see `brokenLinksFingerprint`). The startup notice about
+     * broken links only shows when this changes (issue #190). Empty: none.
+     */
+    starterKitBrokenLinks: string
 }
 
 export const DEFAULT_SETTINGS: PluginSettings = {
@@ -129,5 +136,6 @@ export const DEFAULT_SETTINGS: PluginSettings = {
     highContrast: false,
     createMissingNotes: false,
     dailyNoteTypeId: '',
-    captureTargets: []
+    captureTargets: [],
+    starterKitBrokenLinks: ''
 }

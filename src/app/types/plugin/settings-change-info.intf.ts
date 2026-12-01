@@ -11,4 +11,6 @@ export type SettingsChangeInfo =
     | { type: 'high-contrast-changed' }
     // Capture targets and "Capture into": capture only, no view shows them
     | { type: 'capture-targets-changed' }
+    // Bookkeeping for the Starter Kit broken-links notice: no view shows it
+    | { type: 'starter-kit-broken-links-changed' }
     | { type: 'full' } // Generic change requiring full refresh

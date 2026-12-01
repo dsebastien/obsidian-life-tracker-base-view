@@ -1,11 +1,12 @@
 import { Notice, Setting } from 'obsidian'
 import type { LifeTrackerPlugin } from '../plugin'
+import { log } from '../../utils'
 import { getPropertyDisplayLabel, type PropertyDefinition } from '../types'
 import {
     applyImportPlan,
     describeBrokenLink,
     planImport,
-    resolveLink,
+    resolveLinks,
     type ImportAction,
     type ImportPlanEntry,
     type LinkResolution,
@@ -154,7 +155,7 @@ export class StarterKitSection {
         const plan = planImport(
             sources,
             this.plugin.settings.propertyDefinitions,
-            this.plugin.starterKit.listNoteTypeIds()
+            this.plugin.starterKit.listNoteTypes()
         )
         const planBySource = new Map(
             plan.map((entry) => [StarterKitSection.keyOf(entry.source), entry])
@@ -388,15 +389,7 @@ export class StarterKitSection {
 
         // Without Starter Kit every link is unresolved; no per-link reason then
         const available = sources.length > 0
-        const knownIds = this.plugin.starterKit.listNoteTypeIds()
-        const resolutions = new Map<string, LinkResolution>()
-        for (const definition of linked) {
-            if (!definition.starterKitLink) continue
-            resolutions.set(
-                definition.id,
-                resolveLink(definition.starterKitLink, sources, knownIds)
-            )
-        }
+        const resolutions = resolveLinks(linked, sources, this.plugin.starterKit.listNoteTypes())
 
         const nameMatched = [...resolutions.values()].filter(
             (resolution) => resolution.kind === 'name'
@@ -426,9 +419,14 @@ export class StarterKitSection {
         })
         const button = banner.createEl('button', { cls: 'mod-cta', text: 'Update stored ids' })
         button.addEventListener('click', () => {
-            void this.plugin.rewriteStarterKitLinkIds().then(() => {
-                this.requestRerender()
-            })
+            void this.plugin
+                .rewriteStarterKitLinkIds()
+                .then(() => {
+                    this.requestRerender()
+                })
+                .catch((error: unknown) => {
+                    log('Could not update Starter Kit ids', 'warn', error)
+                })
         })
     }
 

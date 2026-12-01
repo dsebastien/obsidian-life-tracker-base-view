@@ -4,17 +4,18 @@ import {
     applyStarterKitStructure,
     buildLink,
     collectSources,
+    brokenLinksFingerprint,
     createLinkedDefinition,
     describeBrokenLink,
     findBrokenLinks,
     findNameMatchedLinks,
-    findOrphanedLinks,
     isStructureInSync,
     linkMatches,
     isImportableSource,
     normalizeStarterKitType,
     planImport,
     resolveLink,
+    resolveLinks,
     rewriteNameMatchedLinks,
     syncLinkedDefinitions,
     type StarterKitSource
@@ -317,22 +318,6 @@ describe('syncLinkedDefinitions', () => {
     })
 })
 
-describe('findOrphanedLinks', () => {
-    test('finds links whose source is gone', () => {
-        const synced = applyStarterKitStructure(localDefinition(), source())
-        expect(findOrphanedLinks([synced], []).map((d) => d.id)).toEqual([synced.id])
-    })
-
-    test('ignores unlinked definitions', () => {
-        expect(findOrphanedLinks([localDefinition()], [])).toEqual([])
-    })
-
-    test('finds nothing when every link resolves', () => {
-        const synced = applyStarterKitStructure(localDefinition(), source())
-        expect(findOrphanedLinks([synced], [source()])).toEqual([])
-    })
-})
-
 describe('createLinkedDefinition', () => {
     test('produces a complete definition with neutral Life Tracker defaults', () => {
         const created = createLinkedDefinition(source(), 'new-id', 7)
@@ -542,14 +527,14 @@ describe('stable property ids — surviving a rename', () => {
         expect(result![0]!.valueEmojis).toEqual({ '1': '😞', '5': '😄' })
     })
 
-    test('a renamed property is not orphaned', () => {
+    test('a renamed property is not broken', () => {
         const synced = applyStarterKitStructure(
             localDefinition(),
             source({ property: identified() })
         )
         const renamed = [source({ property: identified({ name: 'feeling' }) })]
 
-        expect(findOrphanedLinks([synced], renamed)).toEqual([])
+        expect(findBrokenLinks([synced], renamed)).toEqual([])
     })
 
     test('re-importing after a rename refreshes, never duplicates', () => {
@@ -813,7 +798,14 @@ describe('name fallback — stored ids from another vault (issue #190)', () => {
 
     test('an id that exists without properties still blocks the name match', () => {
         // A type with no properties yields no source; its id is known all the same
-        const result = resolveLink(kitLink, [localSource], new Set(['nt-kit', 'nt-local']))
+        const result = resolveLink(
+            kitLink,
+            [localSource],
+            [
+                { id: 'nt-kit', name: 'Cardio' },
+                { id: 'nt-local', name: 'strength session' }
+            ]
+        )
         expect(result).toEqual({ kind: 'broken', reason: 'property-missing' })
     })
 
@@ -841,8 +833,8 @@ describe('name fallback — stored ids from another vault (issue #190)', () => {
         expect(syncLinkedDefinitions(result!, [localSource])).toBeNull()
     })
 
-    test('a name-matched link is not orphaned', () => {
-        expect(findOrphanedLinks([kitDefinition()], [localSource])).toEqual([])
+    test('a name-matched link is not broken', () => {
+        expect(findBrokenLinks([kitDefinition()], [localSource])).toEqual([])
     })
 
     test('import sees a name-matched definition as already linked', () => {
@@ -912,5 +904,154 @@ describe('name fallback — stored ids from another vault (issue #190)', () => {
                 'property-missing'
             )
         ).toBe('no global property "energy" in Starter Kit')
+    })
+})
+
+describe('findBrokenLinks', () => {
+    test('finds links whose source is gone', () => {
+        const synced = applyStarterKitStructure(localDefinition(), source())
+        expect(findBrokenLinks([synced], []).map((broken) => broken.definition.id)).toEqual([
+            synced.id
+        ])
+    })
+
+    test('ignores unlinked definitions', () => {
+        expect(findBrokenLinks([localDefinition()], [])).toEqual([])
+    })
+
+    test('finds nothing when every link resolves', () => {
+        const synced = applyStarterKitStructure(localDefinition(), source())
+        expect(findBrokenLinks([synced], [source()])).toEqual([])
+    })
+})
+
+describe('name fallback — ownership and note types without properties (issue #190)', () => {
+    const mood = skProperty({ id: 'p-loc', name: 'mood' })
+    const daily = noteType({ id: 'nt-loc', name: 'Daily', properties: [mood] })
+    const dailySource: StarterKitSource = { property: mood, noteType: daily }
+    const kitLink = {
+        noteTypeId: 'nt-kit',
+        noteTypeName: 'Daily',
+        propertyId: 'p-kit',
+        propertyName: 'mood'
+    }
+    /** D1: linked by id to this vault's Daily/mood */
+    const byId = (): PropertyDefinition =>
+        localDefinition({ id: 'd1', name: 'mood', starterKitLink: buildLink(dailySource) })
+    /** A definition holding the kit's link to Daily/mood */
+    const kitCopy = (id: string, name: string): PropertyDefinition =>
+        localDefinition({ id, name, starterKitLink: { ...kitLink } })
+
+    test('a name match on a source already linked by id is broken: source already linked', () => {
+        // Order does not matter: the id link owns the source
+        const resolutions = resolveLinks([kitCopy('d2', 'mood_kit'), byId()], [dailySource])
+        expect(resolutions.get('d1')?.kind).toBe('id')
+        expect(resolutions.get('d2')).toEqual({ kind: 'broken', reason: 'source-already-linked' })
+    })
+
+    test('a second name match on the same source is broken: the first one claims it', () => {
+        const resolutions = resolveLinks(
+            [kitCopy('d2', 'mood'), kitCopy('d3', 'mood_copy')],
+            [dailySource]
+        )
+        expect(resolutions.get('d2')?.kind).toBe('name')
+        expect(resolutions.get('d3')).toEqual({ kind: 'broken', reason: 'source-already-linked' })
+    })
+
+    test('the rewrite never hands a definition the link another one owns', () => {
+        const definitions = [byId(), kitCopy('d2', 'mood_kit')]
+        expect(rewriteNameMatchedLinks(definitions, [dailySource])).toBeNull()
+        expect(findNameMatchedLinks(definitions, [dailySource])).toEqual([])
+        expect(findBrokenLinks(definitions, [dailySource])).toEqual([
+            { definition: definitions[1]!, reason: 'source-already-linked' }
+        ])
+        // And the sync leaves it alone rather than renaming it onto `mood`
+        const synced = syncLinkedDefinitions(definitions, [dailySource]) ?? definitions
+        expect(synced[1]).toBe(definitions[1])
+    })
+
+    test('import does not count a claimed name match as linked', () => {
+        const plan = planImport([dailySource], [kitCopy('d2', 'mood_kit'), byId()])
+        expect(plan[0]!.action).toBe('relink')
+        expect(plan[0]!.existingId).toBe('d1')
+    })
+
+    test('describeBrokenLink explains a source already linked', () => {
+        expect(describeBrokenLink(kitLink, 'source-already-linked')).toBe(
+            '"mood" in "Daily" is already linked to another definition'
+        )
+    })
+
+    test('a note type found by name but without properties is property missing', () => {
+        const result = resolveLink(kitLink, [], [{ id: 'nt-empty', name: 'daily' }])
+        expect(result).toEqual({ kind: 'broken', reason: 'property-missing' })
+    })
+
+    test('a same-named note type without properties makes the name ambiguous', () => {
+        const result = resolveLink(
+            kitLink,
+            [dailySource],
+            [
+                { id: 'nt-loc', name: 'Daily' },
+                { id: 'nt-empty', name: 'DAILY' }
+            ]
+        )
+        expect(result).toEqual({ kind: 'broken', reason: 'note-type-ambiguous' })
+    })
+
+    test('sync returns null on the second run after a name match', () => {
+        const first = syncLinkedDefinitions([kitCopy('d2', 'mood')], [dailySource])
+        expect(first).not.toBeNull()
+        expect(syncLinkedDefinitions(first!, [dailySource])).toBeNull()
+    })
+
+    test('sync refuses a name match whose name another definition holds', () => {
+        const holder = localDefinition({ id: 'd9', name: 'mood' })
+        const definitions = [kitCopy('d2', 'mood_kit'), holder]
+        expect(syncLinkedDefinitions(definitions, [dailySource])).toBeNull()
+    })
+
+    test('the rewrite still fixes the ids when the sync was refused (not importable)', () => {
+        const closed = noteType({
+            id: 'nt-loc',
+            name: 'Daily',
+            mappings: [{ type: 'folder', value: 'Journal', enabled: false }],
+            properties: [mood]
+        })
+        const closedSource: StarterKitSource = { property: mood, noteType: closed }
+        const definition = kitCopy('d2', 'mood')
+        expect(syncLinkedDefinitions([definition], [closedSource])).toBeNull()
+
+        const result = rewriteNameMatchedLinks([definition], [closedSource])
+        expect(result![0]!.starterKitLink).toEqual(buildLink(closedSource))
+        // Only the link changes: structure stays as it was
+        expect({ ...result![0]!, starterKitLink: null }).toEqual({
+            ...definition,
+            starterKitLink: null
+        })
+    })
+})
+
+describe('brokenLinksFingerprint', () => {
+    test('is stable whatever the order, and changes with ids or reasons', () => {
+        const a = localDefinition({ id: 'a' })
+        const b = localDefinition({ id: 'b' })
+        const one = brokenLinksFingerprint([
+            { definition: b, reason: 'property-missing' },
+            { definition: a, reason: 'note-type-missing' }
+        ])
+        expect(one).toBe(
+            brokenLinksFingerprint([
+                { definition: a, reason: 'note-type-missing' },
+                { definition: b, reason: 'property-missing' }
+            ])
+        )
+        expect(one).not.toBe(
+            brokenLinksFingerprint([
+                { definition: a, reason: 'note-type-ambiguous' },
+                { definition: b, reason: 'property-missing' }
+            ])
+        )
+        expect(brokenLinksFingerprint([])).toBe('')
     })
 })

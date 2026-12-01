@@ -153,7 +153,11 @@ export class StarterKitService {
         }
     }
 
-    /** Note types defined in Starter Kit, or an empty list when unavailable */
+    /**
+     * Note types defined in Starter Kit, or an empty list when unavailable.
+     * Includes types without properties, which link resolution needs: they
+     * own their id and count for a name (issue #190).
+     */
     listNoteTypes(): StarterKitNoteType[] {
         const api = this.getApi()
         if (!api) return []
@@ -180,14 +184,6 @@ export class StarterKitService {
                 ? noteType.tags.filter((tag): tag is string => typeof tag === 'string')
                 : []
         }))
-    }
-
-    /**
-     * Ids of every Starter Kit note type, including those without properties:
-     * an id that exists must never be overridden by a name match (issue #190)
-     */
-    listNoteTypeIds(): Set<string> {
-        return new Set(this.listNoteTypes().map((noteType) => noteType.id))
     }
 
     /** Starter Kit's global properties, or an empty list when unavailable */

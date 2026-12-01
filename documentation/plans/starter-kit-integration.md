@@ -84,13 +84,20 @@ the same types and properties under other ids.
   stored note type id exists in no Starter Kit note type, by note type name
   (case-insensitive, exactly one type), then property id, then property name
   inside that type. Result: `id`, `name` or `broken` with a reason.
-- Known note type ids come from `StarterKitService.listNoteTypeIds()`, which
-  includes types without properties, so an existing id is never overridden.
-- `syncLinkedDefinitions`, `findOrphanedLinks` and `planImport` use it. Sync
+- Note types (id + name) come from `StarterKitService.listNoteTypes()`, which
+  includes types without properties: an existing id is never overridden, and
+  a same-named type without properties makes the name ambiguous.
+- `resolveLinks` resolves all definitions at once: id matches claim their
+  source first, then name matches in order; a name match on a claimed source
+  is broken (`source-already-linked`), so the rewrite never copies another
+  definition's link.
+- `syncLinkedDefinitions`, `findBrokenLinks` and `planImport` use it. Sync
   applies a name match's structure but keeps the stored link.
 - `rewriteNameMatchedLinks` rewrites the ids. Offered once per load in one
   notice with one button (`LifeTrackerPlugin.reportStarterKitLinks`), and as a
-  banner on the settings page. The same notice counts broken links.
+  banner on the settings page. The same notice counts broken links, only when
+  their set changed since the last load (`brokenLinksFingerprint`, stored in
+  `starterKitBrokenLinks`).
 - Settings, **Linked properties**: each broken link says why
   (`describeBrokenLink`); name matches say so.
 - Not covered: capture targets store only a note type id (no name), and the

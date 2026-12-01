@@ -27,6 +27,7 @@ import { registerCommands } from './commands'
 import { syncCaptureTargetCommands } from './commands/capture-target-commands'
 import { StarterKitService } from './services/starter-kit.service'
 import {
+    brokenLinksFingerprint,
     findBrokenLinks,
     findNameMatchedLinks,
     rewriteNameMatchedLinks,
@@ -193,9 +194,7 @@ export class LifeTrackerPlugin extends Plugin {
             // Never let a Starter Kit problem surface as an unhandled rejection
             // during startup
             void this.syncStarterKitDefinitions()
-                .then(() => {
-                    this.reportStarterKitLinks()
-                })
+                .then(() => this.reportStarterKitLinks())
                 .catch((error: unknown) => {
                     log('Starter Kit sync failed', 'warn', error)
                 })
@@ -219,7 +218,7 @@ export class LifeTrackerPlugin extends Plugin {
         const synced = syncLinkedDefinitions(
             this.settings.propertyDefinitions,
             sources,
-            this.starterKit.listNoteTypeIds()
+            this.starterKit.listNoteTypes()
         )
         if (!synced) return false
 
@@ -236,16 +235,29 @@ export class LifeTrackerPlugin extends Plugin {
     /**
      * One notice per load about links that do not match Starter Kit by id
      * (issue #190): those found by note type name, with one action that
-     * rewrites their stored ids, and those that match nothing at all.
+     * rewrites their stored ids, and those that match nothing at all. Broken
+     * links are only reported when their set changed since the last load, so
+     * a link the user keeps on purpose does not nag on every start.
      */
-    private reportStarterKitLinks(): void {
+    private async reportStarterKitLinks(): Promise<void> {
         const sources = this.starterKit.collectSources()
         if (sources.length === 0) return
 
-        const knownIds = this.starterKit.listNoteTypeIds()
+        const noteTypes = this.starterKit.listNoteTypes()
         const definitions = this.settings.propertyDefinitions
-        const nameMatched = findNameMatchedLinks(definitions, sources, knownIds).length
-        const broken = findBrokenLinks(definitions, sources, knownIds).length
+        const nameMatched = findNameMatchedLinks(definitions, sources, noteTypes).length
+        const brokenLinks = findBrokenLinks(definitions, sources, noteTypes)
+        const fingerprint = brokenLinksFingerprint(brokenLinks)
+        const brokenChanged = fingerprint !== this.settings.starterKitBrokenLinks
+        if (brokenChanged) {
+            await this.updateSettings(
+                (draft) => {
+                    draft.starterKitBrokenLinks = fingerprint
+                },
+                { type: 'starter-kit-broken-links-changed' }
+            )
+        }
+        const broken = brokenChanged ? brokenLinks.length : 0
         if (nameMatched === 0 && broken === 0) return
 
         const plural = (count: number): string =>
@@ -286,16 +298,16 @@ export class LifeTrackerPlugin extends Plugin {
      */
     async rewriteStarterKitLinkIds(): Promise<number> {
         const sources = this.starterKit.collectSources()
-        const knownIds = this.starterKit.listNoteTypeIds()
+        const noteTypes = this.starterKit.listNoteTypes()
         const count = findNameMatchedLinks(
             this.settings.propertyDefinitions,
             sources,
-            knownIds
+            noteTypes
         ).length
         const rewritten = rewriteNameMatchedLinks(
             this.settings.propertyDefinitions,
             sources,
-            knownIds
+            noteTypes
         )
         if (!rewritten) return 0
 
@@ -424,6 +436,9 @@ export class LifeTrackerPlugin extends Plugin {
         }
         if (typeof loadedSettings.dailyNoteTypeId === 'string') {
             draft.dailyNoteTypeId = loadedSettings.dailyNoteTypeId
+        }
+        if (typeof loadedSettings.starterKitBrokenLinks === 'string') {
+            draft.starterKitBrokenLinks = loadedSettings.starterKitBrokenLinks
         }
 
         // Load capture targets: field by field, malformed entries defaulted

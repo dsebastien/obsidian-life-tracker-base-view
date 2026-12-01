@@ -83,8 +83,11 @@ export function linkMatches(
  *   the stored name. Never guessed.
  * - `property-missing`: the note type was found (by id, or by name) but has no
  *   such property; for a global link, no such global property.
+ * - `source-already-linked`: found by name, but that property is already
+ *   linked by id to another definition, or claimed by an earlier name match.
  */
-export type BrokenLinkReason = 'note-type-missing' | 'note-type-ambiguous' | 'property-missing'
+export type BrokenLinkReason =
+    'note-type-missing' | 'note-type-ambiguous' | 'property-missing' | 'source-already-linked'
 
 /**
  * How a stored link resolves against the current Starter Kit.
@@ -101,13 +104,21 @@ export type LinkResolution =
     | { kind: 'name'; source: StarterKitSource }
     | { kind: 'broken'; reason: BrokenLinkReason }
 
-/** Ids of every note type that has at least one source */
-export function noteTypeIdsOf(sources: readonly StarterKitSource[]): Set<string> {
-    const ids = new Set<string>()
+/** The part of a Starter Kit note type that link resolution needs */
+export type NoteTypeRef = Pick<StarterKitNoteType, 'id' | 'name'>
+
+/**
+ * Note types that have at least one source. Callers should pass Starter Kit's
+ * full list instead: a note type without properties yields no source.
+ */
+export function noteTypesOf(sources: readonly StarterKitSource[]): NoteTypeRef[] {
+    const byId = new Map<string, NoteTypeRef>()
     for (const source of sources) {
-        if (source.noteType) ids.add(source.noteType.id)
+        if (source.noteType && !byId.has(source.noteType.id)) {
+            byId.set(source.noteType.id, { id: source.noteType.id, name: source.noteType.name })
+        }
     }
-    return ids
+    return [...byId.values()]
 }
 
 function sameNoteTypeName(a: string, b: string): boolean {
@@ -115,8 +126,8 @@ function sameNoteTypeName(a: string, b: string): boolean {
 }
 
 /**
- * Resolve a stored link: by id first, then, only when the stored note type id
- * does not exist at all, by the stored note type name (issue #190).
+ * Resolve one stored link: by id first, then, only when the stored note type
+ * id does not exist at all, by the stored note type name (issue #190).
  *
  * The guards of `linkMatches` hold: a property is only ever looked up inside
  * one note type, so a same-named property under another type never matches.
@@ -124,16 +135,20 @@ function sameNoteTypeName(a: string, b: string): boolean {
  * type carries the stored name: an existing id is never overridden by a name.
  * Global links (no note type) have no name fallback.
  *
- * `knownNoteTypeIds` should list every note type in Starter Kit, including
- * those without properties (which yield no source). Defaults to the ids found
- * in `sources`.
+ * `noteTypes` should list every Starter Kit note type, including those without
+ * properties: they still own their id, and still count for the name. Defaults
+ * to the note types found in `sources`.
+ *
+ * Ownership is not checked here (one link at a time): use `resolveLinks`.
  */
 export function resolveLink(
     link: StarterKitPropertyLink,
     sources: readonly StarterKitSource[],
-    knownNoteTypeIds: ReadonlySet<string> = noteTypeIdsOf(sources)
+    noteTypes: readonly NoteTypeRef[] = noteTypesOf(sources)
 ): LinkResolution {
-    if (link.noteTypeId === null || knownNoteTypeIds.has(link.noteTypeId)) {
+    const idExists =
+        link.noteTypeId === null || noteTypes.some((noteType) => noteType.id === link.noteTypeId)
+    if (idExists) {
         const source = sources.find((candidate) => linkMatches(link, candidate))
         return source ? { kind: 'id', source } : { kind: 'broken', reason: 'property-missing' }
     }
@@ -142,17 +157,12 @@ export function resolveLink(
         return { kind: 'broken', reason: 'note-type-missing' }
     }
 
-    const typeIds = new Set<string>()
-    for (const source of sources) {
-        if (source.noteType && sameNoteTypeName(source.noteType.name, link.noteTypeName)) {
-            typeIds.add(source.noteType.id)
-        }
-    }
-    if (typeIds.size === 0) return { kind: 'broken', reason: 'note-type-missing' }
-    if (typeIds.size > 1) return { kind: 'broken', reason: 'note-type-ambiguous' }
+    const named = noteTypes.filter((noteType) => sameNoteTypeName(noteType.name, link.noteTypeName))
+    const [match] = named
+    if (!match) return { kind: 'broken', reason: 'note-type-missing' }
+    if (named.length > 1) return { kind: 'broken', reason: 'note-type-ambiguous' }
 
-    const [typeId] = typeIds
-    const inType = sources.filter((source) => source.noteType?.id === typeId)
+    const inType = sources.filter((source) => source.noteType?.id === match.id)
     // Property id first (it survives a rename), then the name
     const source =
         (link.propertyId
@@ -161,6 +171,41 @@ export function resolveLink(
         inType.find((candidate) => candidate.property.name === link.propertyName)
 
     return source ? { kind: 'name', source } : { kind: 'broken', reason: 'property-missing' }
+}
+
+/**
+ * Resolve every linked definition, keyed by definition id.
+ *
+ * A source belongs to at most one definition: links matched by id claim theirs
+ * first (whatever the order), then name matches in definition order. A name
+ * match on a source already claimed is `source-already-linked`: using it
+ * would give two definitions one link, and the rewrite would hand one the
+ * other's exact link.
+ */
+export function resolveLinks(
+    definitions: readonly PropertyDefinition[],
+    sources: readonly StarterKitSource[],
+    noteTypes: readonly NoteTypeRef[] = noteTypesOf(sources)
+): Map<string, LinkResolution> {
+    const resolutions = new Map<string, LinkResolution>()
+    for (const definition of definitions) {
+        if (!definition.starterKitLink) continue
+        resolutions.set(definition.id, resolveLink(definition.starterKitLink, sources, noteTypes))
+    }
+
+    const claimed = new Set<StarterKitSource>()
+    for (const resolution of resolutions.values()) {
+        if (resolution.kind === 'id') claimed.add(resolution.source)
+    }
+    for (const [id, resolution] of resolutions) {
+        if (resolution.kind !== 'name') continue
+        if (claimed.has(resolution.source)) {
+            resolutions.set(id, { kind: 'broken', reason: 'source-already-linked' })
+        } else {
+            claimed.add(resolution.source)
+        }
+    }
+    return resolutions
 }
 
 /** Plain-language reason a link is broken, for settings and notices */
@@ -174,6 +219,8 @@ export function describeBrokenLink(link: StarterKitPropertyLink, reason: BrokenL
             return link.noteTypeId === null
                 ? `no global property "${link.propertyName}" in Starter Kit`
                 : `no property "${link.propertyName}" in note type "${link.noteTypeName}"`
+        case 'source-already-linked':
+            return `"${link.propertyName}" in "${link.noteTypeName}" is already linked to another definition`
     }
 }
 
@@ -193,13 +240,13 @@ export interface BrokenLink {
 export function findNameMatchedLinks(
     definitions: readonly PropertyDefinition[],
     sources: readonly StarterKitSource[],
-    knownNoteTypeIds: ReadonlySet<string> = noteTypeIdsOf(sources)
+    noteTypes: readonly NoteTypeRef[] = noteTypesOf(sources)
 ): NameMatchedLink[] {
+    const resolutions = resolveLinks(definitions, sources, noteTypes)
     const matches: NameMatchedLink[] = []
     for (const definition of definitions) {
-        if (!definition.starterKitLink) continue
-        const resolution = resolveLink(definition.starterKitLink, sources, knownNoteTypeIds)
-        if (resolution.kind === 'name') matches.push({ definition, source: resolution.source })
+        const resolution = resolutions.get(definition.id)
+        if (resolution?.kind === 'name') matches.push({ definition, source: resolution.source })
     }
     return matches
 }
@@ -208,15 +255,27 @@ export function findNameMatchedLinks(
 export function findBrokenLinks(
     definitions: readonly PropertyDefinition[],
     sources: readonly StarterKitSource[],
-    knownNoteTypeIds: ReadonlySet<string> = noteTypeIdsOf(sources)
+    noteTypes: readonly NoteTypeRef[] = noteTypesOf(sources)
 ): BrokenLink[] {
+    const resolutions = resolveLinks(definitions, sources, noteTypes)
     const broken: BrokenLink[] = []
     for (const definition of definitions) {
-        if (!definition.starterKitLink) continue
-        const resolution = resolveLink(definition.starterKitLink, sources, knownNoteTypeIds)
-        if (resolution.kind === 'broken') broken.push({ definition, reason: resolution.reason })
+        const resolution = resolutions.get(definition.id)
+        if (resolution?.kind === 'broken') broken.push({ definition, reason: resolution.reason })
     }
     return broken
+}
+
+/**
+ * A short, order-independent key for a set of broken links (definition ids and
+ * reasons), so the startup notice only speaks when the set changed.
+ * Empty when nothing is broken.
+ */
+export function brokenLinksFingerprint(broken: readonly BrokenLink[]): string {
+    return broken
+        .map((entry) => `${entry.definition.id}:${entry.reason}`)
+        .sort()
+        .join('|')
 }
 
 /**
@@ -228,10 +287,10 @@ export function findBrokenLinks(
 export function rewriteNameMatchedLinks(
     definitions: readonly PropertyDefinition[],
     sources: readonly StarterKitSource[],
-    knownNoteTypeIds: ReadonlySet<string> = noteTypeIdsOf(sources)
+    noteTypes: readonly NoteTypeRef[] = noteTypesOf(sources)
 ): PropertyDefinition[] | null {
     const matches = new Map(
-        findNameMatchedLinks(definitions, sources, knownNoteTypeIds).map((match) => [
+        findNameMatchedLinks(definitions, sources, noteTypes).map((match) => [
             match.definition.id,
             match.source
         ])
@@ -403,17 +462,15 @@ export interface ImportPlanEntry {
 export function planImport(
     sources: StarterKitSource[],
     definitions: PropertyDefinition[],
-    knownNoteTypeIds: ReadonlySet<string> = noteTypeIdsOf(sources)
+    noteTypes: readonly NoteTypeRef[] = noteTypesOf(sources)
 ): ImportPlanEntry[] {
     // Which definition each source already owns through its link (by id, or by
     // note type name when the stored id does not exist here). Resolved up
     // front because a linked definition is *not* competing for a name — it is
     // the one whose name is about to change.
     const resolvedSources = new Map<string, StarterKitSource>()
-    for (const definition of definitions) {
-        if (!definition.starterKitLink) continue
-        const resolution = resolveLink(definition.starterKitLink, sources, knownNoteTypeIds)
-        if (resolution.kind !== 'broken') resolvedSources.set(definition.id, resolution.source)
+    for (const [id, resolution] of resolveLinks(definitions, sources, noteTypes)) {
+        if (resolution.kind !== 'broken') resolvedSources.set(id, resolution.source)
     }
     const linkedFor = new Map<StarterKitSource, PropertyDefinition>()
     const linkedDefinitionIds = new Set<string>()
@@ -538,16 +595,17 @@ export function applyImportPlan(
 export function syncLinkedDefinitions(
     definitions: PropertyDefinition[],
     sources: StarterKitSource[],
-    knownNoteTypeIds: ReadonlySet<string> = noteTypeIdsOf(sources)
+    noteTypes: readonly NoteTypeRef[] = noteTypesOf(sources)
 ): PropertyDefinition[] | null {
     let changed = false
+    const resolutions = resolveLinks(definitions, sources, noteTypes)
 
     const next = definitions.map((definition) => {
         const link = definition.starterKitLink
         if (!link) return definition
 
-        const resolution = resolveLink(link, sources, knownNoteTypeIds)
-        if (resolution.kind === 'broken') return definition
+        const resolution = resolutions.get(definition.id)
+        if (!resolution || resolution.kind === 'broken') return definition
         const { source } = resolution
         // A note type that lost its last enabled mapping would otherwise widen
         // this property's scope from "its notes" to "every note"
@@ -574,18 +632,4 @@ export function syncLinkedDefinitions(
     })
 
     return changed ? next : null
-}
-
-/**
- * Linked definitions whose Starter Kit source no longer exists (deleted note
- * type or property, or Starter Kit uninstalled), by id and by name.
- */
-export function findOrphanedLinks(
-    definitions: PropertyDefinition[],
-    sources: StarterKitSource[],
-    knownNoteTypeIds: ReadonlySet<string> = noteTypeIdsOf(sources)
-): PropertyDefinition[] {
-    return findBrokenLinks(definitions, sources, knownNoteTypeIds).map(
-        (broken) => broken.definition
-    )
 }

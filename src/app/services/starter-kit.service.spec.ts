@@ -40,9 +40,18 @@ describe('StarterKitService.listNoteTypes', () => {
     })
 })
 
-describe('StarterKitService.listNoteTypeIds', () => {
+describe('StarterKitService.listNoteTypes — for link resolution', () => {
     test('lists every note type, with or without properties', () => {
-        const ids = new StarterKitService(appWith([STRENGTH])).listNoteTypeIds()
-        expect([...ids]).toEqual(['nt-strength'])
+        const daily = {
+            ...STRENGTH,
+            id: 'nt-daily',
+            name: 'Daily',
+            properties: [{ name: 'mood', type: 'number' }]
+        }
+        const noteTypes = new StarterKitService(appWith([STRENGTH, daily])).listNoteTypes()
+        expect(noteTypes.map((noteType) => [noteType.id, noteType.properties.length])).toEqual([
+            ['nt-strength', 0],
+            ['nt-daily', 1]
+        ])
     })
 })
