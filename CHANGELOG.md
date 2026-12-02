@@ -2,6 +2,35 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.7.1](https://github.com/dsebastien/obsidian-life-tracker-base-view/compare/3.7.0...3.7.1) (2026-12-02)
+
+### Daily heatmaps open faster on long time ranges
+
+With **Show empty values** off, a daily heatmap built one hidden element for
+every empty day of its range. Over years of data, that slowed it down. Now it
+builds one only for a day with a value, and draws the empty squares in one go.
+
+On a test vault with six daily heatmaps over five years, **All time** took
+about 650 ms to open. It now takes about 290 ms, the same as **Last 90 days**.
+
+The heatmap looks and works as before. You can still fill in an empty day with
+a click, the day menu or a long press. Heatmaps with **Show empty values** on
+don't change. (#205)
+
+Thanks to flowing-abyss, who reported it with precise measurements.
+
+### Right-to-left layouts
+
+In a right-to-left layout, a heatmap now opens on its newest data. It used to
+open on its oldest data.
+
+### Check your heatmap CSS snippets
+
+If you style heatmaps with your own CSS snippet: the `.lt-heatmap-week` and
+`.lt-heatmap-month-slot` classes are gone. With **Show empty values** off, an
+empty day of a daily heatmap is no longer a `.lt-heatmap-placeholder` element.
+A snippet that targets them stops working.
+
 ## [3.7.0](https://github.com/dsebastien/obsidian-life-tracker-base-view/compare/3.6.1...3.7.0) (2026-12-01)
 
 ### Features
@@ -902,6 +931,7 @@ Claude-Session: https://claude.ai/code/session_01LM4hi11kohPVqgZNLpjRgh
 * **all:** removed animations for heatmaps (nok) ([1178a1f](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/1178a1ffe084166921f56e08c4d1f77126a9fe5c))
 * **all:** updated build to also take care of the CSS with Tailwind ([4091553](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/4091553d491051d4d8874438555fa49f8d0787ae))
 * **build:** handle copying manifest.json and versions.js in the build script ([4aff9ff](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/4aff9ff22ea4b9ccb6a735e56e6db3d499b91948))
+
 
 
 
