@@ -52,6 +52,6 @@
         "noEmitOnError": true,
         "sourceMap": true
     },
-    "include": ["src/**/*", "eslint.config.ts", "commitlint.config.ts"],
+    "include": ["src/**/*", "tools/**/*.ts", "eslint.config.ts", "commitlint.config.ts"],
     "exclude": ["node_modules", "dist"]
 }

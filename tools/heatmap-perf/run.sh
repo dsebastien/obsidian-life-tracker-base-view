@@ -28,8 +28,9 @@ cd /tmp
 obsidian vault="$VAULT" eval code="$code" </dev/null | tail -1
 for _ in $(seq 1 90); do
     r=$(obsidian vault="$VAULT" eval code="${GUARD}window.__heatmapPerf" </dev/null | tail -1)
+    # Exactly the "no result yet" output: a result can contain null values
     case "$r" in
-    *null*) sleep 2 ;;
+    "=> null") sleep 2 ;;
     *)
         echo "$r"
         exit 0

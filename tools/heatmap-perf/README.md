@@ -32,9 +32,25 @@ Bun.
     bun tools/heatmap-perf/make-vault.ts /path/to/lt205
     ```
 
-2. Copy a build of the plugin (`main.js`, `manifest.json`, `styles.css`) to
-   `/path/to/lt205/.obsidian/plugins/life-tracker/`, open the folder as a
-   vault in Obsidian and trust its plugins.
+2. Put a build of the plugin in the test vault. Either the development build,
+   which copies itself into the vault named by `OBSIDIAN_VAULT_LOCATION` and
+   then keeps watching (stop it with Ctrl+C):
+
+    ```bash
+    OBSIDIAN_VAULT_LOCATION="/path/to/lt205" bun run dev
+    ```
+
+    or the production build (`bun run build`, which does not copy), then copy
+    `dist/main.js`, `dist/manifest.json` and `dist/styles.css` to
+    `/path/to/lt205/.obsidian/plugins/life-tracker/` by hand.
+
+    Warning: always set `OBSIDIAN_VAULT_LOCATION` on the command line as
+    above; if your shell already sets it to a real vault, a development build
+    without the override overwrites the plugin in that vault.
+
+    Open the folder as a vault in Obsidian, trust its plugins and enable Life
+    Tracker.
+
 3. Measure (base file, number of runs):
 
     ```bash

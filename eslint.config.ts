@@ -127,10 +127,10 @@ export default defineConfig([
             '**/dist/**',
             '**/node_modules/**',
             'scripts/**',
-            // Measurement harness run against a test vault, not plugin code:
-            // measure.js is the body of an async function evaluated inside
-            // Obsidian (the `app` global, `require`, a bare result line)
-            'tools/**',
+            // Not a module: the body of an async function that the heatmap
+            // harness evaluates inside Obsidian (the `app` global, `require`,
+            // a bare result line), so no parser setting fits it
+            'tools/heatmap-perf/measure.js',
             '.cz-config.cjs',
             'prettier.config.cjs',
             'package.json'
