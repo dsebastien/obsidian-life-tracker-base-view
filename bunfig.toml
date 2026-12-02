@@ -19,10 +19,7 @@ minimumReleaseAge = 259200
 # These packages will bypass the 3-day minimum age requirement
 # bun-types is @types/bun's transitive payload — excluding one without the
 # other deadlocks installs whenever a fresh Bun ships.
-# cross-spawn: TEMPORARY, remove after 2026-12-02T04:00Z. 7.1.2 fixes the critical
-# GHSA-ghv9-86vm-4v8m and was published 2026-11-29, so it is still inside the
-# 3-day window. Once it is older than 3 days the exclude does nothing; drop it.
-minimumReleaseAgeExcludes = ["@types/bun", "bun-types", "typescript", "cross-spawn"]
+minimumReleaseAgeExcludes = ["@types/bun", "bun-types", "typescript"]
 
 [run]
 # Scripts with a node shebang (eslint, tsc, prettier, commitlint) run under
