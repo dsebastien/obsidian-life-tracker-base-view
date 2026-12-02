@@ -46,7 +46,8 @@ import { HeatmapVisualization } from '../components/visualizations/heatmap/heatm
 import {
     LONG_PRESS_MOVE_CANCEL_PX,
     LONG_PRESS_MS,
-    OWN_MENU_TARGET_SELECTOR
+    OWN_MENU_TARGET_SELECTOR,
+    isOwnMenuTouch
 } from '../components/visualizations/heatmap/heatmap-interaction'
 import { ChartVisualization } from '../components/visualizations/chart/chart-visualization'
 import { TagCloudVisualization } from '../components/visualizations/tag-cloud/tag-cloud-visualization'
@@ -1616,8 +1617,14 @@ export class LifeTrackerView extends BasesView implements FileProvider {
 
         cardEl.addEventListener('touchstart', (event) => {
             // A heatmap day with its own menu (fill in) times its own long
-            // press: two menus must not open for one press
-            if (getEventElement(event.target)?.closest(OWN_MENU_TARGET_SELECTOR)) return
+            // press: two menus must not open for one press. An empty day the
+            // grid draws without an element is marked on the touch instead
+            if (
+                isOwnMenuTouch(event) ||
+                getEventElement(event.target)?.closest(OWN_MENU_TARGET_SELECTOR)
+            ) {
+                return
+            }
             const touch = event.touches[0]
             if (touch) {
                 touchStartPos = { x: touch.clientX, y: touch.clientY }

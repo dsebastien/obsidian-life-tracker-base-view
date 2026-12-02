@@ -4,8 +4,14 @@
  * without a DOM.
  */
 import { TimeGranularity } from '../../../types'
+import { addDays } from '../../../../utils'
 
-/** An empty day (placeholder) that can be filled in from its heatmap */
+/**
+ * An empty day that can be filled in from its heatmap. A daily heatmap with
+ * empty values hidden draws its empty days as a background pattern, with no
+ * element per day (issue #205): it creates one element of this class at the
+ * day under the pointer or the touch, and reuses it.
+ */
 export const FILLABLE_DAY_CLASS = 'lt-heatmap-placeholder--day'
 
 /** A grid whose days have their own menu (fill in, open note) */
@@ -92,16 +98,89 @@ export function movedBeyondLongPress(
 }
 
 /**
- * Whether an in-place update must fall back to a full render: a day drawn as
- * an empty placeholder now has a value, and only a render turns a placeholder
- * into a cell.
+ * Touches that start on a heatmap day with its own menu. An empty day without
+ * an element (issue #205) has no target the card's selector can match, so the
+ * heatmap marks the touch itself before it bubbles to the card.
  */
-export function placeholderGainsData(
-    placeholderDates: Iterable<string>,
-    datesWithValue: ReadonlySet<string>
+const ownMenuTouches = new WeakSet<Event>()
+
+/** Mark a touch as handled by a day's own long-press menu */
+export function markOwnMenuTouch(event: Event): void {
+    ownMenuTouches.add(event)
+}
+
+/** Whether a heatmap day with its own menu took this touch */
+export function isOwnMenuTouch(event: Event): boolean {
+    return ownMenuTouches.has(event)
+}
+
+/**
+ * Whether an in-place update must fall back to a full render (empty values
+ * hidden): a day of the rendered grid that had no cell now has a value, and
+ * only a render creates a cell. Dates are ISO (`yyyy-MM-dd`), so they compare
+ * as strings; `range` is the first and last day of the grid, inclusive.
+ */
+export function emptyDayGainsData(
+    cellDates: ReadonlySet<string>,
+    datesWithValue: Iterable<string>,
+    range: { first: string; last: string }
 ): boolean {
-    for (const date of placeholderDates) {
-        if (datesWithValue.has(date)) return true
+    for (const date of datesWithValue) {
+        if (date < range.first || date > range.last) continue
+        if (!cellDates.has(date)) return true
     }
     return false
+}
+
+/** Size of a daily heatmap grid: square cells, 7 rows, one column per week */
+export interface DailyGridGeometry {
+    cellSize: number
+    cellGap: number
+    weekCount: number
+}
+
+/** A slot of a daily heatmap grid: week column and day row, both from 0 */
+export interface DailyGridSlot {
+    column: number
+    row: number
+}
+
+/** Index of the track under `offset` (px), or null in a gap or outside */
+function trackAt(offset: number, cellSize: number, cellGap: number, count: number): number | null {
+    if (offset < 0) return null
+    const pitch = cellSize + cellGap
+    const index = Math.floor(offset / pitch)
+    if (index >= count || offset - index * pitch >= cellSize) return null
+    return index
+}
+
+/**
+ * The slot under a point of a daily heatmap grid, from the point's offset
+ * (px) to the grid's top-left corner. Null in a gap or outside the grid.
+ */
+export function gridSlotAtPoint(
+    x: number,
+    y: number,
+    geometry: DailyGridGeometry
+): DailyGridSlot | null {
+    const { cellSize, cellGap, weekCount } = geometry
+    const column = trackAt(x, cellSize, cellGap, weekCount)
+    const row = trackAt(y, cellSize, cellGap, 7)
+    if (column === null || row === null) return null
+    return { column, row }
+}
+
+/**
+ * The date of the day under a point of a daily heatmap grid, or null in a gap
+ * or outside the grid. `firstWeekStart` is the first day of the first column.
+ */
+export function dayAtGridPoint(
+    x: number,
+    y: number,
+    geometry: DailyGridGeometry,
+    firstWeekStart: Date
+): Date | null {
+    const slot = gridSlotAtPoint(x, y, geometry)
+    if (!slot) return null
+    return addDays(firstWeekStart, slot.column * 7 + slot.row)
 }

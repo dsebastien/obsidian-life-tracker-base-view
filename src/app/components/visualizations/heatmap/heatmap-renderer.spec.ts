@@ -1,12 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import {
     applyCellColor,
+    dailyGridLayout,
+    dailyGridSlot,
     planMonthLabelWeeks,
     renderHeatmapGrid,
     MIN_MONTH_LABEL_SPACING_PX
 } from './heatmap-renderer'
-import { FILLABLE_DAY_CLASS } from './heatmap-interaction'
-import { HEATMAP_PRESETS } from '../../../../utils'
+import { HEATMAP_PRESETS, getWeekStartDay, setWeekStartDay } from '../../../../utils'
 import { TimeGranularity } from '../../../types'
 import type { DiscreteHeatmapColorScheme, HeatmapConfig, HeatmapData } from '../../../types'
 
@@ -147,20 +148,63 @@ describe('planMonthLabelWeeks (issue #157)', () => {
     })
 })
 
+describe('dailyGridLayout and dailyGridSlot (issue #205)', () => {
+    test('the grid starts on the configured week start and covers whole weeks', () => {
+        const previous = getWeekStartDay()
+        try {
+            setWeekStartDay(1)
+            // Wed 2026-11-04 .. Tue 2026-11-17: Mon 11-02 .. Sun 11-22, 3 weeks
+            const monday = dailyGridLayout(new Date(2026, 10, 4), new Date(2026, 10, 17))
+            expect(monday.firstWeekStart).toEqual(new Date(2026, 10, 2))
+            expect(monday.weekCount).toBe(3)
+            expect(monday.weeks.length).toBe(3)
+
+            setWeekStartDay(0)
+            const sunday = dailyGridLayout(new Date(2026, 10, 4), new Date(2026, 10, 17))
+            expect(sunday.firstWeekStart).toEqual(new Date(2026, 10, 1))
+            expect(sunday.weekCount).toBe(3)
+        } finally {
+            setWeekStartDay(previous)
+        }
+    })
+
+    test('a date lands in its week column, on the row of its weekday', () => {
+        const start = new Date(2026, 10, 2) // a Monday
+        expect(dailyGridSlot(new Date(2026, 10, 2), start)).toEqual({ column: 0, row: 0 })
+        expect(dailyGridSlot(new Date(2026, 10, 8), start)).toEqual({ column: 0, row: 6 })
+        expect(dailyGridSlot(new Date(2026, 10, 9), start)).toEqual({ column: 1, row: 0 })
+        expect(dailyGridSlot(new Date(2026, 11, 1), start)).toEqual({ column: 4, row: 1 })
+    })
+
+    test('counts calendar days across a daylight saving change', () => {
+        const start = new Date(2026, 2, 23) // the week before Europe's spring change
+        expect(dailyGridSlot(new Date(2026, 2, 30), start)).toEqual({ column: 1, row: 0 })
+        expect(dailyGridSlot(new Date(2026, 2, 30, 23, 30), start)).toEqual({ column: 1, row: 0 })
+    })
+})
+
 interface MockNode {
     cls: string
     dataset: Record<string, string>
     children: MockNode[]
+    styles: Map<string, string>
+    textContent: string
 }
 
 /** Just enough of Obsidian's HTMLElement for renderHeatmapGrid's daily path */
 function createMockNode(cls = ''): MockNode & HTMLElement {
+    const styles = new Map<string, string>()
     const node = {
         cls,
+        styles,
         dataset: {} as Record<string, string>,
         children: [] as MockNode[],
         textContent: '',
-        style: { setProperty: () => undefined },
+        style: {
+            setProperty: (name: string, value: string) => {
+                styles.set(name, value)
+            }
+        },
         classList: {
             add: (name: string) => {
                 node.cls = `${node.cls} ${name}`.trim()
@@ -169,8 +213,9 @@ function createMockNode(cls = ''): MockNode & HTMLElement {
         addClass: (name: string) => {
             node.cls = `${node.cls} ${name}`.trim()
         },
-        createDiv: (options?: { cls?: string }) => {
+        createDiv: (options?: { cls?: string; text?: string }) => {
             const child = createMockNode(options?.cls ?? '')
+            if (options?.text) child.textContent = options.text
             node.children.push(child)
             return child
         },
@@ -183,7 +228,148 @@ function allNodes(node: MockNode): MockNode[] {
     return [node, ...node.children.flatMap(allNodes)]
 }
 
-describe('renderHeatmapGrid placeholders (issue #201)', () => {
+const hasClass = (node: MockNode, cls: string): boolean => node.cls.split(' ').includes(cls)
+
+describe('renderHeatmapGrid daily grid (issue #205)', () => {
+    const dayData = (dates: Date[], minDate: Date, maxDate: Date): HeatmapData =>
+        ({
+            propertyId: 'note.mood',
+            displayName: 'Mood',
+            granularity: TimeGranularity.Daily,
+            cells: dates.map((date, i) => ({
+                date,
+                value: i + 1,
+                count: 1,
+                filePaths: [`${i}.md`]
+            })),
+            minDate,
+            maxDate,
+            minValue: 1,
+            maxValue: 5,
+            streaks: { currentStreak: 1, longestStreak: 1, activeCount: dates.length }
+        }) as unknown as HeatmapData
+    const config = (overrides: Partial<HeatmapConfig> = {}): HeatmapConfig =>
+        ({
+            granularity: TimeGranularity.Daily,
+            showEmptyValues: false,
+            showDayLabels: true,
+            showMonthLabels: true,
+            cellSize: 12,
+            cellGap: 2,
+            colorScheme: HEATMAP_PRESETS['green']!,
+            ...overrides
+        }) as unknown as HeatmapConfig
+    const valued = [new Date(2026, 10, 3), new Date(2026, 10, 20), new Date(2026, 11, 1)]
+
+    const render = (data: HeatmapData, cfg: HeatmapConfig): MockNode[] => {
+        const container = createMockNode()
+        renderHeatmapGrid(container, data, cfg)
+        return allNodes(container).slice(1)
+    }
+
+    test('empty values hidden: the element count follows the valued days, not the range', () => {
+        const short = render(dayData(valued, valued[0]!, valued[2]!), config())
+        const long = render(dayData(valued, new Date(2021, 11, 1), new Date(2026, 11, 1)), config())
+        const cells = (nodes: MockNode[]): MockNode[] =>
+            nodes.filter((node) => hasClass(node, 'lt-heatmap-cell'))
+        const labels = (nodes: MockNode[]): MockNode[] =>
+            nodes.filter((node) => hasClass(node, 'lt-heatmap-month-label'))
+
+        expect(cells(short).length).toBe(3)
+        expect(cells(long).length).toBe(3)
+        // Everything but the cells and the month labels is fixed structure:
+        // wrapper, day labels, grid, month row
+        expect(short.length - labels(short).length).toBe(long.length - labels(long).length)
+        expect(long.some((node) => hasClass(node, 'lt-heatmap-placeholder'))).toBe(false)
+        expect(long.some((node) => hasClass(node, 'lt-heatmap-week'))).toBe(false)
+        expect(long.some((node) => hasClass(node, 'lt-heatmap-month-slot'))).toBe(false)
+    })
+
+    test('empty values hidden: each cell is placed at its week column and day row', () => {
+        const previous = getWeekStartDay()
+        try {
+            setWeekStartDay(1)
+            const nodes = render(dayData(valued, valued[0]!, valued[2]!), config())
+            const cells = nodes.filter((node) => hasClass(node, 'lt-heatmap-cell'))
+            // Grid starts Mon 2026-11-02: Tue 11-03, Fri 11-20, Tue 12-01
+            expect(cells.map((cell) => cell.dataset['date'])).toEqual([
+                '2026-11-03',
+                '2026-11-20',
+                '2026-12-01'
+            ])
+            expect(cells.map((cell) => cell.styles.get('grid-column'))).toEqual(['1', '3', '5'])
+            expect(cells.map((cell) => cell.styles.get('grid-row'))).toEqual(['2', '5', '2'])
+            // Sizes come from the grid, not from each cell
+            expect(cells.some((cell) => cell.styles.has('width'))).toBe(false)
+        } finally {
+            setWeekStartDay(previous)
+        }
+    })
+
+    test('empty values hidden: the grid draws the empty days and carries its geometry', () => {
+        const previous = getWeekStartDay()
+        try {
+            setWeekStartDay(1)
+            const nodes = render(dayData(valued, valued[0]!, valued[2]!), config())
+            const grid = nodes.find((node) => hasClass(node, 'lt-heatmap-grid'))!
+            expect(hasClass(grid, 'lt-heatmap-grid--daily')).toBe(true)
+            expect(hasClass(grid, 'lt-heatmap-grid--empty-days')).toBe(true)
+            expect(grid.styles.get('--lt-heatmap-cell-size')).toBe('12px')
+            expect(grid.styles.get('--lt-heatmap-cell-gap')).toBe('2px')
+            expect(grid.styles.get('--lt-heatmap-weeks')).toBe('5')
+            expect(grid.styles.get('--lt-heatmap-empty-tile')).toContain('data:image/svg+xml')
+            expect(grid.styles.get('--lt-heatmap-empty-outline')).toContain('data:image/svg+xml')
+        } finally {
+            setWeekStartDay(previous)
+        }
+    })
+
+    test('empty values shown: one cell per day of the grid, in date order', () => {
+        const previous = getWeekStartDay()
+        try {
+            setWeekStartDay(1)
+            const nodes = render(
+                dayData(valued, valued[0]!, valued[2]!),
+                config({ showEmptyValues: true })
+            )
+            const grid = nodes.find((node) => hasClass(node, 'lt-heatmap-grid'))!
+            const cells = nodes.filter((node) => hasClass(node, 'lt-heatmap-cell'))
+            const dates = cells.map((cell) => cell.dataset['date'] ?? '')
+            expect(cells.length).toBe(5 * 7)
+            expect([...dates].sort()).toEqual(dates)
+            expect(new Set(dates).size).toBe(dates.length)
+            expect(hasClass(grid, 'lt-heatmap-grid--empty-days')).toBe(false)
+            expect(cells.filter((cell) => cell.dataset['value'] !== undefined).length).toBe(3)
+        } finally {
+            setWeekStartDay(previous)
+        }
+    })
+
+    test('month labels: one element per labeled week, placed over its column', () => {
+        const previous = getWeekStartDay()
+        try {
+            setWeekStartDay(1)
+            const nodes = render(dayData(valued, valued[0]!, valued[2]!), config())
+            const labels = nodes.filter((node) => hasClass(node, 'lt-heatmap-month-label'))
+            // Weeks start Nov 2 .. Nov 30: only Nov starts a week here
+            expect(labels.map((label) => label.textContent)).toEqual(['Nov'])
+            expect(labels[0]!.styles.get('left')).toBe('0px')
+
+            const wide = render(
+                dayData(valued, new Date(2026, 9, 1), valued[2]!),
+                config({ cellSize: 20, cellGap: 3 })
+            )
+            const wideLabels = wide.filter((node) => hasClass(node, 'lt-heatmap-month-label'))
+            // Weeks from Mon 2026-09-28: Sep at week 0; Oct (week 1) has too little room; Nov at week 5
+            expect(wideLabels.map((label) => label.textContent)).toEqual(['Sep', 'Nov'])
+            expect(wideLabels.map((label) => label.styles.get('left'))).toEqual(['0px', '115px'])
+        } finally {
+            setWeekStartDay(previous)
+        }
+    })
+})
+
+describe('renderHeatmapGrid empty days (issues #201, #205)', () => {
     const day = new Date(2026, 11, 1)
     const data = {
         propertyId: 'note.mood',
@@ -206,29 +392,14 @@ describe('renderHeatmapGrid placeholders (issue #201)', () => {
         colorScheme: HEATMAP_PRESETS['green']!
     } as unknown as HeatmapConfig
 
-    const placeholders = (fillable: boolean): MockNode[] => {
+    test('the six empty days of the week get no element: the grid draws them', () => {
         const container = createMockNode()
-        renderHeatmapGrid(container, data, config, fillable)
-        return allNodes(container).filter((node) =>
-            node.cls.split(' ').includes('lt-heatmap-placeholder')
-        )
-    }
-
-    test('fillable days: placeholders take the interactive class and keep their date', () => {
-        const nodes = placeholders(true)
-        expect(nodes.length).toBe(6)
-        for (const node of nodes) {
-            expect(node.cls.split(' ')).toContain(FILLABLE_DAY_CLASS)
-            expect(node.dataset['date']).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-        }
-    })
-
-    test('no fill-in: placeholders stay inert but keep their date', () => {
-        const nodes = placeholders(false)
-        expect(nodes.length).toBe(6)
-        for (const node of nodes) {
-            expect(node.cls.split(' ')).not.toContain(FILLABLE_DAY_CLASS)
-            expect(node.dataset['date']).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-        }
+        renderHeatmapGrid(container, data, config)
+        const nodes = allNodes(container)
+        expect(nodes.filter((node) => hasClass(node, 'lt-heatmap-placeholder')).length).toBe(0)
+        const cells = nodes.filter((node) => hasClass(node, 'lt-heatmap-cell'))
+        expect(cells.map((cell) => cell.dataset['date'])).toEqual(['2026-12-01'])
+        const grid = nodes.find((node) => hasClass(node, 'lt-heatmap-grid'))!
+        expect(hasClass(grid, 'lt-heatmap-grid--empty-days')).toBe(true)
     })
 })
