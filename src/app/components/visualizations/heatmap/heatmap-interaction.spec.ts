@@ -8,10 +8,12 @@ import {
     cellMenuItems,
     isDuplicateMenu,
     dailyGridWidth,
+    distanceFromScrollEnd,
     emptyDayGainsData,
     emptyDayTarget,
     gridSlotAtPoint,
     movedBeyondLongPress,
+    scrollEndPosition,
     tapAgainHint
 } from './heatmap-interaction'
 
@@ -264,5 +266,26 @@ describe('emptyDayTarget (issues #201, #205)', () => {
         expect(emptyDayTarget(true, false, start, slotCenter(1, 0))?.date).toEqual(
             new Date(2026, 9, 26)
         )
+    })
+})
+
+describe('heatmap scroll end (right-to-left aware)', () => {
+    test('left to right: the end is the scroll width', () => {
+        expect(scrollEndPosition(3643, false)).toBe(3643)
+    })
+
+    test('right to left: the end is the negative scroll width', () => {
+        expect(scrollEndPosition(3643, true)).toBe(-3643)
+    })
+
+    test('left to right: distance from the end', () => {
+        expect(distanceFromScrollEnd(3643, 276, 3367)).toBe(0)
+        expect(distanceFromScrollEnd(3643, 276, 0)).toBe(3367)
+    })
+
+    test('right to left: scrollLeft falls from 0 towards the end', () => {
+        expect(distanceFromScrollEnd(3643, 276, -3367)).toBe(0)
+        expect(distanceFromScrollEnd(3643, 276, -3000)).toBe(367)
+        expect(distanceFromScrollEnd(3643, 276, 0)).toBe(3367)
     })
 })

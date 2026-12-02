@@ -213,3 +213,26 @@ export function emptyDayTarget(
     if (grid.cellDates.has(dateKey)) return null
     return { date, dateKey, slot }
 }
+
+/**
+ * `scrollLeft` that shows the end of a horizontally scrolled heatmap (its
+ * freshest data). In a right-to-left container the scroll origin is the right
+ * edge and positions towards the end are negative, so the end is the negative
+ * scroll width: a positive value is clamped to the start there.
+ */
+export function scrollEndPosition(scrollWidth: number, rtl: boolean): number {
+    return rtl ? -scrollWidth : scrollWidth
+}
+
+/**
+ * How far a horizontally scrolled heatmap is from its end, in pixels, in
+ * either text direction: `scrollLeft` grows from 0 in a left-to-right container
+ * and falls from 0 in a right-to-left one.
+ */
+export function distanceFromScrollEnd(
+    scrollWidth: number,
+    clientWidth: number,
+    scrollLeft: number
+): number {
+    return scrollWidth - clientWidth - Math.abs(scrollLeft)
+}
