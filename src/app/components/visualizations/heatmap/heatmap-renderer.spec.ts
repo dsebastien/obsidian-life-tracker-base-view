@@ -5,6 +5,7 @@ import {
     dailyGridSlot,
     planMonthLabelWeeks,
     renderHeatmapGrid,
+    setEmptyDayTiles,
     MIN_MONTH_LABEL_SPACING_PX
 } from './heatmap-renderer'
 import { HEATMAP_PRESETS, getWeekStartDay, setWeekStartDay } from '../../../../utils'
@@ -318,6 +319,13 @@ describe('renderHeatmapGrid daily grid (issue #205)', () => {
             expect(grid.styles.get('--lt-heatmap-cell-gap')).toBe('2px')
             expect(grid.styles.get('--lt-heatmap-weeks')).toBe('5')
             expect(grid.styles.get('--lt-heatmap-empty-tile')).toContain('data:image/svg+xml')
+            // Default corner radius of a cell (rounded-sm): 4px
+            expect(decodeURIComponent(grid.styles.get('--lt-heatmap-empty-tile')!)).toContain(
+                "rx='4'"
+            )
+            expect(decodeURIComponent(grid.styles.get('--lt-heatmap-empty-outline')!)).toContain(
+                "rx='3.5'"
+            )
             expect(grid.styles.get('--lt-heatmap-empty-outline')).toContain('data:image/svg+xml')
         } finally {
             setWeekStartDay(previous)
@@ -353,7 +361,7 @@ describe('renderHeatmapGrid daily grid (issue #205)', () => {
             const labels = nodes.filter((node) => hasClass(node, 'lt-heatmap-month-label'))
             // Weeks start Nov 2 .. Nov 30: only Nov starts a week here
             expect(labels.map((label) => label.textContent)).toEqual(['Nov'])
-            expect(labels[0]!.styles.get('left')).toBe('0px')
+            expect(labels[0]!.styles.get('inset-inline-start')).toBe('0px')
 
             const wide = render(
                 dayData(valued, new Date(2026, 9, 1), valued[2]!),
@@ -362,10 +370,43 @@ describe('renderHeatmapGrid daily grid (issue #205)', () => {
             const wideLabels = wide.filter((node) => hasClass(node, 'lt-heatmap-month-label'))
             // Weeks from Mon 2026-09-28: Sep at week 0; Oct (week 1) has too little room; Nov at week 5
             expect(wideLabels.map((label) => label.textContent)).toEqual(['Sep', 'Nov'])
-            expect(wideLabels.map((label) => label.styles.get('left'))).toEqual(['0px', '115px'])
+            expect(wideLabels.map((label) => label.styles.get('inset-inline-start'))).toEqual([
+                '0px',
+                '115px'
+            ])
         } finally {
             setWeekStartDay(previous)
         }
+    })
+})
+
+describe('setEmptyDayTiles (issue #205)', () => {
+    const tiles = (radius: number): { tile: string; outline: string } => {
+        const grid = createMockNode()
+        setEmptyDayTiles(grid, 20, 3, radius)
+        return {
+            tile: decodeURIComponent(grid.styles.get('--lt-heatmap-empty-tile') ?? ''),
+            outline: decodeURIComponent(grid.styles.get('--lt-heatmap-empty-outline') ?? '')
+        }
+    }
+
+    test('one slot (cell plus gap) with a square the size of a cell', () => {
+        const { tile } = tiles(4)
+        expect(tile).toContain("width='23' height='23'")
+        expect(tile).toContain("<rect width='20' height='20' rx='4'/>")
+    })
+
+    test('the corners follow the radius of the cells, the outline half a pixel inside', () => {
+        const { tile, outline } = tiles(6)
+        expect(tile).toContain("rx='6'")
+        expect(outline).toContain("x='0.5' y='0.5' width='19' height='19' rx='5.5'")
+        expect(outline).toContain("stroke-dasharray='3 2'")
+    })
+
+    test('square cells give square empty days', () => {
+        const { tile, outline } = tiles(0)
+        expect(tile).toContain("rx='0'")
+        expect(outline).toContain("rx='0'")
     })
 })
 

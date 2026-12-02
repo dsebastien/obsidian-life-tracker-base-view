@@ -176,8 +176,12 @@ export function dailyGridSlot(date: Date, firstWeekStart: Date): DailyGridSlot {
     return { column: Math.floor(offset / 7), row: ((offset % 7) + 7) % 7 }
 }
 
-/** `rounded-sm`: the corner radius of a heatmap cell, in pixels */
-const CELL_RADIUS_PX = 2
+/**
+ * Corner radius of a heatmap cell (`rounded-sm`, `--radius-sm`) in pixels, at
+ * the default theme. The view reads the actual radius from a rendered cell
+ * and redraws the empty days with it when a theme changes it.
+ */
+export const DEFAULT_CELL_RADIUS_PX = 4
 
 /** A CSS `url()` of an SVG document */
 function svgUrl(svg: string): string {
@@ -185,24 +189,32 @@ function svgUrl(svg: string): string {
 }
 
 /**
- * Mask tiles that draw the empty days of a daily grid (issue #205): one slot
- * (cell plus gap) with a rounded square the size of a cell. The fill tile
- * paints the empty color, the outline tile the dashed border of high-contrast
- * mode. The color comes from the CSS, so theme changes apply.
+ * Set the mask tiles that draw the empty days of a daily grid (issue #205):
+ * one slot (cell plus gap) with a rounded square the size of a cell, with the
+ * cells' corner radius. The fill tile paints the empty color, the outline
+ * tile the dashed 1px border of high-contrast mode (its stroke runs half a
+ * pixel inside the edge, so its radius is half a pixel smaller). The colors
+ * come from the CSS, so theme changes apply.
  */
-function emptyDayTiles(cellSize: number, cellGap: number): { tile: string; outline: string } {
+export function setEmptyDayTiles(
+    gridEl: HTMLElement,
+    cellSize: number,
+    cellGap: number,
+    radius: number
+): void {
     const slot = cellSize + cellGap
     const open = `<svg xmlns='http://www.w3.org/2000/svg' width='${slot}' height='${slot}'>`
     const inner = Math.max(cellSize - 1, 0)
-    return {
-        tile: svgUrl(
-            `${open}<rect width='${cellSize}' height='${cellSize}' rx='${CELL_RADIUS_PX}'/></svg>`
+    const innerRadius = Math.max(radius - 0.5, 0)
+    setCssProps(gridEl, {
+        '--lt-heatmap-empty-tile': svgUrl(
+            `${open}<rect width='${cellSize}' height='${cellSize}' rx='${radius}'/></svg>`
         ),
-        outline: svgUrl(
-            `${open}<rect x='0.5' y='0.5' width='${inner}' height='${inner}' rx='${CELL_RADIUS_PX}'` +
+        '--lt-heatmap-empty-outline': svgUrl(
+            `${open}<rect x='0.5' y='0.5' width='${inner}' height='${inner}' rx='${innerRadius}'` +
                 ` fill='none' stroke='black' stroke-width='1' stroke-dasharray='3 2'/></svg>`
         )
-    }
+    })
 }
 
 /** Geometry of a daily grid, read by the CSS of the grid and its month labels */
@@ -286,11 +298,7 @@ function renderDailyHeatmap(
         // Only days with a value get an element; the grid's background draws
         // the empty days (see .lt-heatmap-grid--empty-days)
         gridEl.addClass('lt-heatmap-grid--empty-days')
-        const tiles = emptyDayTiles(config.cellSize, config.cellGap)
-        setCssProps(gridEl, {
-            '--lt-heatmap-empty-tile': tiles.tile,
-            '--lt-heatmap-empty-outline': tiles.outline
-        })
+        setEmptyDayTiles(gridEl, config.cellSize, config.cellGap, DEFAULT_CELL_RADIUS_PX)
 
         // One cell per date (the last one wins, as in a lookup map), in date
         // order so the keyboard still moves through the days in order
@@ -318,8 +326,10 @@ function renderDailyHeatmap(
         }
 
         // As wide as the grid, with one label per labeled week, placed over
-        // its week column. A label only lands on the first week of a month,
-        // and only when it won't collide with the previous label (issue #157)
+        // its week column from the inline start, so it follows the grid in a
+        // right-to-left layout. A label only lands on the first week of a
+        // month, and only when it won't collide with the previous label
+        // (issue #157)
         const monthLabelsContainer = monthRow.createDiv({
             cls: 'lt-heatmap-month-labels lt-heatmap-month-labels--daily'
         })
@@ -333,7 +343,7 @@ function renderDailyHeatmap(
                 cls: 'lt-heatmap-month-label',
                 text: getMonthName(weekStart)
             })
-            setCssProps(label, { left: weekIndex * slotWidth })
+            setCssProps(label, { insetInlineStart: weekIndex * slotWidth })
         }
 
         // Insert month row before wrapper

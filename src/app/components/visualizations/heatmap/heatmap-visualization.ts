@@ -12,10 +12,11 @@ import type {
 import { sharedAggregationService } from '../../../services/data-aggregation.service'
 import { Tooltip, formatHeatmapTooltip } from '../../ui/tooltip'
 import {
+    DEFAULT_CELL_RADIUS_PX,
     applyCellColor,
     dailyGridLayout,
-    dailyGridSlot,
-    renderHeatmapGrid
+    renderHeatmapGrid,
+    setEmptyDayTiles
 } from './heatmap-renderer'
 import { TouchNavigationGate } from '../touch-navigation'
 import {
@@ -23,11 +24,13 @@ import {
     FILLABLE_GRID_CLASS,
     FILL_HINT,
     LONG_PRESS_MS,
+    type EmptyDayGrid,
     canFillDays,
     cellClickAction,
     cellMenuItems,
-    dayAtGridPoint,
+    dailyGridWidth,
     emptyDayGainsData,
+    emptyDayTarget,
     isDuplicateMenu,
     markOwnMenuTouch,
     movedBeyondLongPress,
@@ -99,16 +102,11 @@ export class HeatmapVisualization extends BaseVisualization {
     private viewDateRange: VisualizationDateRange | null = null
     /**
      * Daily heatmap with empty values hidden (issue #205): the grid draws the
-     * empty days, so it keeps what it needs to find them. `cellDates` are the
-     * days drawn as cells at the last full render, `range` the first and last
-     * day of the grid (ISO). Null otherwise.
+     * empty days, so it keeps what it needs to find them: its geometry, text
+     * direction, the days drawn as cells at the last full render, and `range`,
+     * the first and last day of the grid (ISO). Null otherwise.
      */
-    private emptyDays: {
-        firstWeekStart: Date
-        weekCount: number
-        cellDates: Set<string>
-        range: { first: string; last: string }
-    } | null = null
+    private emptyDays: (EmptyDayGrid & { range: { first: string; last: string } }) | null = null
     /**
      * The one element that stands for the empty day under the pointer or the
      * touch, when the heatmap can fill days (issue #205). Created on demand,
@@ -208,7 +206,7 @@ export class HeatmapVisualization extends BaseVisualization {
         // Render the grid
         const fillable = this.canFillDays()
         this.gridEl = renderHeatmapGrid(scrollEl, this.heatmapData, this.heatmapConfig)
-        this.emptyDays = this.describeEmptyDays(this.heatmapData)
+        this.emptyDays = this.describeEmptyDays(this.gridEl, this.heatmapData)
         // Marks days that have their own menu, so the card's long press skips them
         this.gridEl.toggleClass(FILLABLE_GRID_CLASS, fillable)
 
@@ -251,12 +249,19 @@ export class HeatmapVisualization extends BaseVisualization {
 
     /**
      * What a daily grid with empty values hidden needs to find its empty
-     * days (see `emptyDays`); null for any other grid.
+     * days (see `emptyDays`); null for any other grid. Reads the computed
+     * style once per render, not per event: the text direction (a
+     * right-to-left grid mirrors its columns) and the cells' corner radius,
+     * which the empty days must match when a theme changes `--radius-sm`.
      */
-    private describeEmptyDays(data: HeatmapData): HeatmapVisualization['emptyDays'] {
+    private describeEmptyDays(
+        gridEl: HTMLElement,
+        data: HeatmapData
+    ): HeatmapVisualization['emptyDays'] {
         if (this.heatmapConfig.granularity !== TimeGranularity.Daily) return null
         if (this.heatmapConfig.showEmptyValues) return null
 
+        const { cellSize, cellGap } = this.heatmapConfig
         const { firstWeekStart, weekCount } = dailyGridLayout(data.minDate, data.maxDate)
         const cellDates = new Set(
             data.cells.filter((cell) => cell.value !== null).map((cell) => formatDateISO(cell.date))
@@ -265,7 +270,23 @@ export class HeatmapVisualization extends BaseVisualization {
             first: formatDateISO(firstWeekStart),
             last: formatDateISO(addDays(firstWeekStart, weekCount * 7 - 1))
         }
-        return { firstWeekStart, weekCount, cellDates, range }
+
+        // The grid's own window: the view can sit in a popout window
+        const view = gridEl.win
+        const rtl = view.getComputedStyle(gridEl).direction === 'rtl'
+        const cell = gridEl.querySelector<HTMLElement>(CSS_SELECTOR.HEATMAP_CELL)
+        const radius = cell ? parseFloat(view.getComputedStyle(cell).borderTopLeftRadius) : NaN
+        if (Number.isFinite(radius) && radius !== DEFAULT_CELL_RADIUS_PX) {
+            setEmptyDayTiles(gridEl, cellSize, cellGap, radius)
+        }
+
+        return {
+            geometry: { cellSize, cellGap, weekCount },
+            firstWeekStart,
+            cellDates,
+            rtl,
+            range
+        }
     }
 
     /**
@@ -404,37 +425,30 @@ export class HeatmapVisualization extends BaseVisualization {
      */
     private emptyDayAt(gridEl: HTMLElement, clientX: number, clientY: number): HTMLElement | null {
         const emptyDays = this.emptyDays
-        if (!emptyDays || !this.canFillDays()) return null
+        if (!emptyDays) return null
 
-        const { cellSize, cellGap } = this.heatmapConfig
-        const geometry = { cellSize, cellGap, weekCount: emptyDays.weekCount }
         const rect = gridEl.getBoundingClientRect()
         // Map screen pixels to grid pixels: a zoom or transform scales both
-        const width = emptyDays.weekCount * (cellSize + cellGap) - cellGap
+        const width = dailyGridWidth(emptyDays.geometry)
         const scale = rect.width > 0 && width > 0 ? width / rect.width : 1
-        const date = dayAtGridPoint(
-            (clientX - rect.left) * scale,
-            (clientY - rect.top) * scale,
-            geometry,
-            emptyDays.firstWeekStart
+        const target = emptyDayTarget(
+            this.canFillDays(),
+            this.heatmapConfig.showEmptyValues,
+            emptyDays,
+            { x: (clientX - rect.left) * scale, y: (clientY - rect.top) * scale }
         )
-        if (!date) return null
-
-        const dateKey = formatDateISO(date)
-        // A day with a value has its own cell, which takes the event itself
-        if (emptyDays.cellDates.has(dateKey)) return null
+        if (!target) return null
 
         const dayEl =
             this.emptyDayEl ??
             gridEl.createDiv({ cls: `lt-heatmap-placeholder ${FILLABLE_DAY_CLASS}` })
         this.emptyDayEl = dayEl
-        if (dayEl.dataset['date'] !== dateKey) {
-            const slot = dailyGridSlot(date, emptyDays.firstWeekStart)
+        if (dayEl.dataset['date'] !== target.dateKey) {
             setCssProps(dayEl, {
-                gridColumn: String(slot.column + 1),
-                gridRow: String(slot.row + 1)
+                gridColumn: String(target.slot.column + 1),
+                gridRow: String(target.slot.row + 1)
             })
-            dayEl.dataset['date'] = dateKey
+            dayEl.dataset['date'] = target.dateKey
         }
         return dayEl
     }

@@ -7,11 +7,10 @@ import {
     cellClickAction,
     cellMenuItems,
     isDuplicateMenu,
-    dayAtGridPoint,
+    dailyGridWidth,
     emptyDayGainsData,
+    emptyDayTarget,
     gridSlotAtPoint,
-    isOwnMenuTouch,
-    markOwnMenuTouch,
     movedBeyondLongPress,
     tapAgainHint
 } from './heatmap-interaction'
@@ -178,41 +177,92 @@ describe('gridSlotAtPoint (issue #205)', () => {
     })
 })
 
-describe('dayAtGridPoint (issue #205)', () => {
-    const geometry = { cellSize: 20, cellGap: 3, weekCount: 5 }
-    const firstWeekStart = new Date(2026, 9, 26) // a Monday
+describe('gridSlotAtPoint right to left (issue #205)', () => {
+    // 3 weeks of 12px cells and 2px gaps: 40px wide, first week on the right
+    const geometry = { cellSize: 12, cellGap: 2, weekCount: 3 }
 
-    test('maps a point to the date of its slot', () => {
-        expect(dayAtGridPoint(1, 1, geometry, firstWeekStart)).toEqual(new Date(2026, 9, 26))
-        // Week 2 (third column), row 4: 2 * 7 + 4 = 18 days later
-        expect(dayAtGridPoint(2 * 23 + 10, 4 * 23 + 10, geometry, firstWeekStart)).toEqual(
-            new Date(2026, 10, 13)
-        )
-        // Last slot of the last week
-        expect(dayAtGridPoint(4 * 23 + 19, 6 * 23 + 19, geometry, firstWeekStart)).toEqual(
-            new Date(2026, 10, 29)
-        )
+    test('the grid width covers the columns and the gaps between them', () => {
+        expect(dailyGridWidth(geometry)).toBe(40)
+        expect(dailyGridWidth({ ...geometry, weekCount: 0 })).toBe(0)
     })
 
-    test('crosses a daylight saving change on calendar days', () => {
-        // Europe moves the clock back on 2026-10-25; the grid starts the day after,
-        // and a week earlier too
-        const start = new Date(2026, 9, 19)
-        expect(dayAtGridPoint(23 + 1, 1, geometry, start)).toEqual(new Date(2026, 9, 26))
+    test('the rightmost column is the first week', () => {
+        expect(gridSlotAtPoint(39, 0, geometry, true)).toEqual({ column: 0, row: 0 })
+        expect(gridSlotAtPoint(28.5, 3 * 14 + 5, geometry, true)).toEqual({ column: 0, row: 3 })
     })
 
-    test('a gap or a point outside the grid is no date', () => {
-        expect(dayAtGridPoint(21, 1, geometry, firstWeekStart)).toBeNull()
-        expect(dayAtGridPoint(5 * 23, 1, geometry, firstWeekStart)).toBeNull()
+    test('the leftmost column is the last week', () => {
+        expect(gridSlotAtPoint(0.5, 6 * 14 + 5, geometry, true)).toEqual({ column: 2, row: 6 })
+        expect(gridSlotAtPoint(20, 5, geometry, true)).toEqual({ column: 1, row: 0 })
+    })
+
+    test('gaps and points outside stay no day', () => {
+        // Gap between the first (right) and second column: 26..28 from the left
+        expect(gridSlotAtPoint(27, 5, geometry, true)).toBeNull()
+        expect(gridSlotAtPoint(40.5, 5, geometry, true)).toBeNull()
+        expect(gridSlotAtPoint(-0.5, 5, geometry, true)).toBeNull()
     })
 })
 
-describe('own menu touches (issue #205)', () => {
-    test('a touch the heatmap marked has its own menu; others do not', () => {
-        const marked = new Event('touchstart')
-        const other = new Event('touchstart')
-        markOwnMenuTouch(marked)
-        expect(isOwnMenuTouch(marked)).toBe(true)
-        expect(isOwnMenuTouch(other)).toBe(false)
+describe('emptyDayTarget (issues #201, #205)', () => {
+    const firstWeekStart = new Date(2026, 9, 26) // a Monday
+    const grid = {
+        geometry: { cellSize: 20, cellGap: 3, weekCount: 5 },
+        firstWeekStart,
+        cellDates: new Set(['2026-11-13']),
+        rtl: false
+    }
+    const slotCenter = (column: number, row: number): { x: number; y: number } => ({
+        x: column * 23 + 10,
+        y: row * 23 + 10
+    })
+
+    test('an empty day of a heatmap that can fill days is a target, with its date', () => {
+        expect(emptyDayTarget(true, false, grid, slotCenter(0, 0))).toEqual({
+            date: new Date(2026, 9, 26),
+            dateKey: '2026-10-26',
+            slot: { column: 0, row: 0 }
+        })
+        expect(emptyDayTarget(true, false, grid, slotCenter(4, 6))?.dateKey).toBe('2026-11-29')
+    })
+
+    test('no fill-in: empty days stay inert', () => {
+        expect(emptyDayTarget(false, false, grid, slotCenter(0, 0))).toBeNull()
+    })
+
+    test('empty values shown: every day is a cell, so no empty-day target', () => {
+        expect(emptyDayTarget(true, true, grid, slotCenter(0, 0))).toBeNull()
+    })
+
+    test('a day that has a cell takes its events itself', () => {
+        // Week 2 (third column), row 4: 2 * 7 + 4 = 18 days later = 2026-11-13
+        expect(emptyDayTarget(true, false, grid, slotCenter(2, 4))).toBeNull()
+    })
+
+    test('a gap or a point outside the grid is no target', () => {
+        expect(emptyDayTarget(true, false, grid, { x: 21, y: 1 })).toBeNull()
+        expect(emptyDayTarget(true, false, grid, { x: 5 * 23, y: 1 })).toBeNull()
+        expect(emptyDayTarget(true, false, grid, { x: 1, y: 7 * 23 })).toBeNull()
+    })
+
+    test('right to left: the rightmost column is the first week', () => {
+        const rtl = { ...grid, rtl: true }
+        const width = 5 * 23 - 3
+        expect(emptyDayTarget(true, false, rtl, { x: width - 1, y: 1 })?.dateKey).toBe('2026-10-26')
+        expect(emptyDayTarget(true, false, rtl, { x: 1, y: 6 * 23 + 1 })?.dateKey).toBe(
+            '2026-11-29'
+        )
+    })
+
+    test('counts calendar days across a daylight saving change', () => {
+        // Europe moves the clock back on 2026-10-25, inside the first week
+        const start = {
+            ...grid,
+            firstWeekStart: new Date(2026, 9, 19),
+            cellDates: new Set<string>()
+        }
+        expect(emptyDayTarget(true, false, start, slotCenter(1, 0))?.date).toEqual(
+            new Date(2026, 9, 26)
+        )
     })
 })

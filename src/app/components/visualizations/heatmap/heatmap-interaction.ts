@@ -4,7 +4,7 @@
  * without a DOM.
  */
 import { TimeGranularity } from '../../../types'
-import { addDays } from '../../../../utils'
+import { addDays, formatDateISO } from '../../../../utils'
 
 /**
  * An empty day that can be filled in from its heatmap. A daily heatmap with
@@ -145,6 +145,12 @@ export interface DailyGridSlot {
     row: number
 }
 
+/** Width of a daily grid in pixels: its week columns and the gaps between them */
+export function dailyGridWidth(geometry: DailyGridGeometry): number {
+    const { cellSize, cellGap, weekCount } = geometry
+    return weekCount > 0 ? weekCount * (cellSize + cellGap) - cellGap : 0
+}
+
 /** Index of the track under `offset` (px), or null in a gap or outside */
 function trackAt(offset: number, cellSize: number, cellGap: number, count: number): number | null {
     if (offset < 0) return null
@@ -156,31 +162,54 @@ function trackAt(offset: number, cellSize: number, cellGap: number, count: numbe
 
 /**
  * The slot under a point of a daily heatmap grid, from the point's offset
- * (px) to the grid's top-left corner. Null in a gap or outside the grid.
+ * (px) to the grid's top-left corner. Null in a gap or outside the grid. In a
+ * right-to-left grid the first week is the rightmost column, so x is counted
+ * from the right edge.
  */
 export function gridSlotAtPoint(
     x: number,
     y: number,
-    geometry: DailyGridGeometry
+    geometry: DailyGridGeometry,
+    rtl = false
 ): DailyGridSlot | null {
     const { cellSize, cellGap, weekCount } = geometry
-    const column = trackAt(x, cellSize, cellGap, weekCount)
+    const inlineOffset = rtl ? dailyGridWidth(geometry) - x : x
+    const column = trackAt(inlineOffset, cellSize, cellGap, weekCount)
     const row = trackAt(y, cellSize, cellGap, 7)
     if (column === null || row === null) return null
     return { column, row }
 }
 
-/**
- * The date of the day under a point of a daily heatmap grid, or null in a gap
- * or outside the grid. `firstWeekStart` is the first day of the first column.
- */
-export function dayAtGridPoint(
-    x: number,
-    y: number,
-    geometry: DailyGridGeometry,
+/** What a daily grid with empty values hidden knows about its days */
+export interface EmptyDayGrid {
+    geometry: DailyGridGeometry
+    /** First day of the first week column */
     firstWeekStart: Date
-): Date | null {
-    const slot = gridSlotAtPoint(x, y, geometry)
+    /** Days drawn as cells (ISO), which take their events themselves */
+    cellDates: ReadonlySet<string>
+    /** Whether the grid runs right to left */
+    rtl: boolean
+}
+
+/**
+ * Whether a point of a daily grid is an empty day that can take hover, click
+ * and the day menu, and which one. An empty day has no element (the grid
+ * draws it, issue #205), so this decides from the position: only when the
+ * heatmap can fill days and hides empty values (shown, every day is a cell),
+ * inside the grid but not in a gap, and on a day without a cell. Otherwise
+ * null: empty days stay inert (issue #201).
+ */
+export function emptyDayTarget(
+    canFill: boolean,
+    emptyValuesShown: boolean,
+    grid: EmptyDayGrid,
+    point: { x: number; y: number }
+): { date: Date; dateKey: string; slot: DailyGridSlot } | null {
+    if (!canFill || emptyValuesShown) return null
+    const slot = gridSlotAtPoint(point.x, point.y, grid.geometry, grid.rtl)
     if (!slot) return null
-    return addDays(firstWeekStart, slot.column * 7 + slot.row)
+    const date = addDays(grid.firstWeekStart, slot.column * 7 + slot.row)
+    const dateKey = formatDateISO(date)
+    if (grid.cellDates.has(dateKey)) return null
+    return { date, dateKey, slot }
 }
