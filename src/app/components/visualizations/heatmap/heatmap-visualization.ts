@@ -11,19 +11,29 @@ import type {
 } from '../../../types'
 import { sharedAggregationService } from '../../../services/data-aggregation.service'
 import { Tooltip, formatHeatmapTooltip } from '../../ui/tooltip'
-import { applyCellColor, renderHeatmapGrid } from './heatmap-renderer'
+import {
+    DEFAULT_CELL_RADIUS_PX,
+    applyCellColor,
+    dailyGridLayout,
+    renderHeatmapGrid,
+    setEmptyDayTiles
+} from './heatmap-renderer'
 import { TouchNavigationGate } from '../touch-navigation'
 import {
     FILLABLE_DAY_CLASS,
     FILLABLE_GRID_CLASS,
     FILL_HINT,
     LONG_PRESS_MS,
+    type EmptyDayGrid,
     canFillDays,
     cellClickAction,
     cellMenuItems,
+    dailyGridWidth,
+    emptyDayGainsData,
+    emptyDayTarget,
     isDuplicateMenu,
+    markOwnMenuTouch,
     movedBeyondLongPress,
-    placeholderGainsData,
     tapAgainHint
 } from './heatmap-interaction'
 import { parseISO, isSameDay, isSameMonth, isSameYear, format as formatDate } from 'date-fns'
@@ -37,6 +47,7 @@ import { isBooleanSeries } from '../../../services/completion.utils'
 import {
     log,
     CSS_SELECTOR,
+    addDays,
     applyHeatmapColorScheme,
     formatDateISO,
     getEventElement,
@@ -89,6 +100,19 @@ export class HeatmapVisualization extends BaseVisualization {
      * (issue #153).
      */
     private viewDateRange: VisualizationDateRange | null = null
+    /**
+     * Daily heatmap with empty values hidden (issue #205): the grid draws the
+     * empty days, so it keeps what it needs to find them: its geometry, text
+     * direction, the days drawn as cells at the last full render, and `range`,
+     * the first and last day of the grid (ISO). Null otherwise.
+     */
+    private emptyDays: (EmptyDayGrid & { range: { first: string; last: string } }) | null = null
+    /**
+     * The one element that stands for the empty day under the pointer or the
+     * touch, when the heatmap can fill days (issue #205). Created on demand,
+     * moved from day to day.
+     */
+    private emptyDayEl: HTMLElement | null = null
 
     override setViewDateRange(range: VisualizationDateRange | null): void {
         this.viewDateRange = range
@@ -181,7 +205,8 @@ export class HeatmapVisualization extends BaseVisualization {
 
         // Render the grid
         const fillable = this.canFillDays()
-        this.gridEl = renderHeatmapGrid(scrollEl, this.heatmapData, this.heatmapConfig, fillable)
+        this.gridEl = renderHeatmapGrid(scrollEl, this.heatmapData, this.heatmapConfig)
+        this.emptyDays = this.describeEmptyDays(this.gridEl, this.heatmapData)
         // Marks days that have their own menu, so the card's long press skips them
         this.gridEl.toggleClass(FILLABLE_GRID_CLASS, fillable)
 
@@ -218,6 +243,50 @@ export class HeatmapVisualization extends BaseVisualization {
         this.gridEl = null
         this.scrollEl = null
         this.streaksEl = null
+        this.emptyDays = null
+        this.emptyDayEl = null
+    }
+
+    /**
+     * What a daily grid with empty values hidden needs to find its empty
+     * days (see `emptyDays`); null for any other grid. Reads the computed
+     * style once per render, not per event: the text direction (a
+     * right-to-left grid mirrors its columns) and the cells' corner radius,
+     * which the empty days must match when a theme changes `--radius-sm`.
+     */
+    private describeEmptyDays(
+        gridEl: HTMLElement,
+        data: HeatmapData
+    ): HeatmapVisualization['emptyDays'] {
+        if (this.heatmapConfig.granularity !== TimeGranularity.Daily) return null
+        if (this.heatmapConfig.showEmptyValues) return null
+
+        const { cellSize, cellGap } = this.heatmapConfig
+        const { firstWeekStart, weekCount } = dailyGridLayout(data.minDate, data.maxDate)
+        const cellDates = new Set(
+            data.cells.filter((cell) => cell.value !== null).map((cell) => formatDateISO(cell.date))
+        )
+        const range = {
+            first: formatDateISO(firstWeekStart),
+            last: formatDateISO(addDays(firstWeekStart, weekCount * 7 - 1))
+        }
+
+        // The grid's own window: the view can sit in a popout window
+        const view = gridEl.win
+        const rtl = view.getComputedStyle(gridEl).direction === 'rtl'
+        const cell = gridEl.querySelector<HTMLElement>(CSS_SELECTOR.HEATMAP_CELL)
+        const radius = cell ? parseFloat(view.getComputedStyle(cell).borderTopLeftRadius) : NaN
+        if (Number.isFinite(radius) && radius !== DEFAULT_CELL_RADIUS_PX) {
+            setEmptyDayTiles(gridEl, cellSize, cellGap, radius)
+        }
+
+        return {
+            geometry: { cellSize, cellGap, weekCount },
+            firstWeekStart,
+            cellDates,
+            rtl,
+            range
+        }
     }
 
     /**
@@ -278,10 +347,10 @@ export class HeatmapVisualization extends BaseVisualization {
             return
         }
 
-        // A day drawn as an empty placeholder (empty values hidden) that now
-        // has a value needs a real cell, which only a render creates: e.g. a
-        // day just filled in from this heatmap
-        if (this.placeholderGainsData(newData)) {
+        // An empty day (empty values hidden) that now has a value needs a
+        // real cell, which only a render creates: e.g. a day just filled in
+        // from this heatmap
+        if (this.emptyDayGainsData(newData)) {
             this.renderKeepingScroll(data)
             return
         }
@@ -336,21 +405,52 @@ export class HeatmapVisualization extends BaseVisualization {
         }
     }
 
-    /** Whether a dated placeholder of the grid has a value in `newData` */
-    private placeholderGainsData(newData: HeatmapData): boolean {
-        if (!this.gridEl) return false
-        const placeholders = this.gridEl.querySelectorAll<HTMLElement>(
-            '.lt-heatmap-placeholder[data-date]'
-        )
-        if (placeholders.length === 0) return false
+    /** Whether a day drawn without a cell has a value in `newData` */
+    private emptyDayGainsData(newData: HeatmapData): boolean {
+        const emptyDays = this.emptyDays
+        if (!emptyDays) return false
+        const datesWithValue = newData.cells
+            .filter((cell) => cell.value !== null)
+            .map((cell) => formatDateISO(cell.date))
+        return emptyDayGainsData(emptyDays.cellDates, datesWithValue, emptyDays.range)
+    }
 
-        const datesWithValue = new Set(
-            newData.cells
-                .filter((cell) => cell.value !== null)
-                .map((cell) => formatDateISO(cell.date))
+    /**
+     * The element of the empty day at a screen point of the grid, or null
+     * (a gap, outside the grid, a heatmap that cannot fill days, or empty
+     * values shown: then every day is a cell). The grid draws empty days
+     * without elements (issue #205), so one reusable placeholder is moved to
+     * the day and stands for it: hover, click, menu and touch then work on it
+     * like on any day.
+     */
+    private emptyDayAt(gridEl: HTMLElement, clientX: number, clientY: number): HTMLElement | null {
+        const emptyDays = this.emptyDays
+        if (!emptyDays) return null
+
+        const rect = gridEl.getBoundingClientRect()
+        // Map screen pixels to grid pixels: a zoom or transform scales both
+        const width = dailyGridWidth(emptyDays.geometry)
+        const scale = rect.width > 0 && width > 0 ? width / rect.width : 1
+        const target = emptyDayTarget(
+            this.canFillDays(),
+            this.heatmapConfig.showEmptyValues,
+            emptyDays,
+            { x: (clientX - rect.left) * scale, y: (clientY - rect.top) * scale }
         )
-        const placeholderDates = Array.from(placeholders, (el) => el.dataset['date'] ?? '')
-        return placeholderGainsData(placeholderDates, datesWithValue)
+        if (!target) return null
+
+        const dayEl =
+            this.emptyDayEl ??
+            gridEl.createDiv({ cls: `lt-heatmap-placeholder ${FILLABLE_DAY_CLASS}` })
+        this.emptyDayEl = dayEl
+        if (dayEl.dataset['date'] !== target.dateKey) {
+            setCssProps(dayEl, {
+                gridColumn: String(target.slot.column + 1),
+                gridRow: String(target.slot.row + 1)
+            })
+            dayEl.dataset['date'] = target.dateKey
+        }
+        return dayEl
     }
 
     /**
@@ -648,7 +748,12 @@ export class HeatmapVisualization extends BaseVisualization {
         // Replace any previous binding (render() can run repeatedly)
         this.detachListeners?.()
 
-        const cellFrom = (event: Event): HTMLElement | null => {
+        /**
+         * The day an event targets. `point` (screen coordinates) also finds an
+         * empty day the grid draws without an element (issue #205): the event
+         * then lands on the grid itself.
+         */
+        const cellFrom = (event: Event, point?: { x: number; y: number }): HTMLElement | null => {
             // getEventElement, not `instanceof Element`: popout windows have
             // their own Element constructor (issue #104)
             const target = getEventElement(event.target)
@@ -657,9 +762,23 @@ export class HeatmapVisualization extends BaseVisualization {
             const cell = target.closest<HTMLElement>(
                 `${CSS_SELECTOR.HEATMAP_CELL}, .${FILLABLE_DAY_CLASS}`
             )
-            return cell && gridEl.contains(cell) ? cell : null
+            if (cell) return gridEl.contains(cell) ? cell : null
+            if (point && target === gridEl) return this.emptyDayAt(gridEl, point.x, point.y)
+            return null
         }
+        const pointOf = (event: MouseEvent): { x: number; y: number } => ({
+            x: event.clientX,
+            y: event.clientY
+        })
 
+        // The pointer over an empty day drawn by the grid: move the empty-day
+        // element there and show its tooltip. Once there, the element takes
+        // the next events itself (mouseover, mouseout, click)
+        const onMouseMove = (event: MouseEvent): void => {
+            if (getEventElement(event.target) !== gridEl) return
+            const cell = cellFrom(event, pointOf(event))
+            if (cell) this.handleCellHover(event, cell)
+        }
         const onMouseOver = (event: MouseEvent): void => {
             const cell = cellFrom(event)
             if (cell) this.handleCellHover(event, cell)
@@ -670,7 +789,7 @@ export class HeatmapVisualization extends BaseVisualization {
         const onClick = (event: MouseEvent): void => {
             // The finger lift that ends a long press is not a tap
             if (isDuplicateMenu(this.cellMenuOpenedByTouchAt, Date.now())) return
-            const cell = cellFrom(event)
+            const cell = cellFrom(event, pointOf(event))
             if (cell) this.handleCellClick(cell, event)
         }
 
@@ -689,7 +808,10 @@ export class HeatmapVisualization extends BaseVisualization {
             // A new press: the previous long press no longer suppresses anything
             this.cellMenuOpenedByTouchAt = null
             const touch = event.touches[0]
-            const cell = cellFrom(event)
+            const cell = cellFrom(event, touch ? { x: touch.clientX, y: touch.clientY } : undefined)
+            // The day has its own menu: the card's long press must skip this
+            // touch, also on an empty day that has no element of its own
+            if (cell && this.canFillDays()) markOwnMenuTouch(event)
             if (!cell || !touch || event.touches.length > 1 || !this.canFillDays()) return
             const position = { x: touch.clientX, y: touch.clientY }
             pressStart = position
@@ -709,7 +831,7 @@ export class HeatmapVisualization extends BaseVisualization {
             }
         }
         const onContextMenu = (event: MouseEvent): void => {
-            const cell = cellFrom(event)
+            const cell = cellFrom(event, pointOf(event))
             if (!cell || !this.canFillDays()) return
             // One menu per press: not the card's, and not a second one when a
             // long press already opened this day's menu (Android fires
@@ -738,6 +860,7 @@ export class HeatmapVisualization extends BaseVisualization {
         gridEl.addEventListener('touchmove', onTouchMove, { passive: true })
         gridEl.addEventListener('touchend', cancelPress)
         gridEl.addEventListener('touchcancel', cancelPress)
+        gridEl.addEventListener('mousemove', onMouseMove)
         gridEl.addEventListener('mouseover', onMouseOver)
         gridEl.addEventListener('mouseout', onMouseOut)
         gridEl.addEventListener('click', onClick)
@@ -752,6 +875,7 @@ export class HeatmapVisualization extends BaseVisualization {
             gridEl.removeEventListener('touchmove', onTouchMove)
             gridEl.removeEventListener('touchend', cancelPress)
             gridEl.removeEventListener('touchcancel', cancelPress)
+            gridEl.removeEventListener('mousemove', onMouseMove)
             gridEl.removeEventListener('mouseover', onMouseOver)
             gridEl.removeEventListener('mouseout', onMouseOut)
             gridEl.removeEventListener('click', onClick)

@@ -50,8 +50,10 @@ Custom filename date patterns (issue #139) let users map their own naming conven
 - The span is computed from the date anchors of all entries left after time-frame filtering, before any per-property value filtering.
 - The span can only widen, never narrow: data points outside the view range are still drawn.
 - `showEmptyValues` still governs whether periods without data render as cells or as blank placeholders — it never changes the span.
-- On a daily heatmap that can fill days (see Heatmap Fill-In), placeholders are interactive: they take hover, click and the day menu, with a pointer cursor. Otherwise (weekly and coarser, or no fill-in) they stay inert: no pointer events, no pointer cursor.
-- A placeholder that gains a value is turned into a cell by a full re-render of that heatmap (the in-place update only patches existing cells), keeping the horizontal scroll position.
+- Daily heatmap placeholders are drawn by the grid itself (a repeated rounded square in the empty color, with the cells' corner radius, plus a dashed outline in high-contrast mode), with no element per day: the element count follows the days with a value, not the length of the range (issue #205). Coarser granularities keep one placeholder element per period.
+- Right to left: the daily grid, its month labels and the empty-day target follow the text direction (the first week is the rightmost column).
+- On a daily heatmap that can fill days (see Heatmap Fill-In), placeholders are interactive: they take hover, click and the day menu, with a pointer cursor. The day is found from the pointer or touch position in the grid (gaps and points outside the grid are no day), and one reusable placeholder element is placed on it. Otherwise (weekly and coarser, or no fill-in) they stay inert: no pointer events, no pointer cursor.
+- A placeholder that gains a value is turned into a cell by a full re-render of that heatmap (the in-place update only patches existing cells), keeping the horizontal scroll position. Decided from the data, not the DOM: a day of the rendered grid that has a value now and had no cell at the last full render.
 
 ## Heatmap Fill-In
 
@@ -60,7 +62,7 @@ Custom filename date patterns (issue #139) let users map their own naming conven
 - The heatmap path bypasses the `showInQuickAdd` opt-in: the clicked heatmap's property is shown even when it is not marked for quick add. Note filtering (mappings) still applies; when it excludes the day's daily note, the panel names the property and its note filtering, not "Show in quick add"
 - Fill-in writes through the Capture Today resolution (the day's daily note, or the property's capture target note), like any quick add. It does not write to the note(s) behind the clicked cell, which can differ (e.g. a non-daily note anchored on that date)
 - A day with notes still opens them on click; fill-in for such a day is in its menu only
-- Day menu: right-click, or a long press on touch (500 ms, cancelled by a move over 10 px). Entries: "Fill in", plus "Open note" when the day has notes. It replaces the card's right-click menu on that day: the card menu is not reachable from a daily heatmap cell or placeholder, only from the rest of the card (title, legend, streak row, gaps)
+- Day menu: right-click, or a long press on touch (500 ms, cancelled by a move over 10 px). Entries: "Fill in", plus "Open note" when the day has notes. It replaces the card's right-click menu on that day: the card menu is not reachable from a daily heatmap cell or placeholder, only from the rest of the card (title, legend, streak row, gaps). On a placeholder without its own element, the heatmap marks the touch, so the card's long press still skips it
 - One menu per press: the card's long press ignores touches that start on such a day, and a native `contextmenu` arriving within 1 s of a long-press day menu (Android) is ignored. A click within that same 1 s (the finger lift after a long press) is ignored too; a new touch clears the window
 - Hover hint on an empty fillable day: "Click to fill in"
 

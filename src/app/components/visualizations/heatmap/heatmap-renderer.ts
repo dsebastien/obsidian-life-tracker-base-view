@@ -5,8 +5,8 @@ import {
     type HeatmapData,
     type HeatmapCell
 } from '../../../types'
-import { compareAsc, format, getMonth, getYear } from 'date-fns'
-import { FILLABLE_DAY_CLASS } from './heatmap-interaction'
+import { compareAsc, differenceInCalendarDays, format, getMonth, getYear } from 'date-fns'
+import type { DailyGridSlot } from './heatmap-interaction'
 import {
     addDays,
     formatDateISO,
@@ -97,13 +97,11 @@ export function planMonthLabelWeeks(weeks: Date[], cellSize: number, cellGap: nu
 export function renderHeatmapGrid(
     container: HTMLElement,
     data: HeatmapData,
-    config: HeatmapConfig,
-    /** Daily only: empty days can be filled in, so their placeholders take clicks */
-    fillableDays = false
+    config: HeatmapConfig
 ): HTMLElement {
     switch (config.granularity) {
         case TimeGranularity.Daily:
-            return renderDailyHeatmap(container, data, config, fillableDays)
+            return renderDailyHeatmap(container, data, config)
 
         case TimeGranularity.Weekly:
             return renderWeeklyHeatmap(container, data, config)
@@ -118,7 +116,7 @@ export function renderHeatmapGrid(
             return renderYearlyHeatmap(container, data, config)
 
         default:
-            return renderDailyHeatmap(container, data, config, fillableDays)
+            return renderDailyHeatmap(container, data, config)
     }
 }
 
@@ -157,18 +155,118 @@ export function applyCellColor(
 }
 
 /**
- * Render daily heatmap (GitHub-style: 7 rows × N weeks)
+ * Week columns of a daily heatmap: whole weeks from the configured week start,
+ * covering `minDate` to `maxDate`.
+ */
+export function dailyGridLayout(
+    minDate: Date,
+    maxDate: Date
+): { weeks: Date[]; firstWeekStart: Date; weekCount: number } {
+    const weeks = getWeeksBetween(minDate, maxDate)
+    return { weeks, firstWeekStart: weeks[0] ?? minDate, weekCount: weeks.length }
+}
+
+/**
+ * Slot of a date in a daily heatmap grid: its week column and the row of its
+ * weekday, counted from the first day of the first column. Calendar days, so
+ * a daylight saving change does not shift it.
+ */
+export function dailyGridSlot(date: Date, firstWeekStart: Date): DailyGridSlot {
+    const offset = differenceInCalendarDays(date, firstWeekStart)
+    return { column: Math.floor(offset / 7), row: ((offset % 7) + 7) % 7 }
+}
+
+/**
+ * Corner radius of a heatmap cell (`rounded-sm`, `--radius-sm`) in pixels, at
+ * the default theme. The view reads the actual radius from a rendered cell
+ * and redraws the empty days with it when a theme changes it.
+ */
+export const DEFAULT_CELL_RADIUS_PX = 4
+
+/** A CSS `url()` of an SVG document */
+function svgUrl(svg: string): string {
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+}
+
+/**
+ * Set the mask tiles that draw the empty days of a daily grid (issue #205):
+ * one slot (cell plus gap) with a rounded square the size of a cell, with the
+ * cells' corner radius. The fill tile paints the empty color, the outline
+ * tile the dashed 1px border of high-contrast mode (its stroke runs half a
+ * pixel inside the edge, so its radius is half a pixel smaller). The colors
+ * come from the CSS, so theme changes apply.
+ */
+export function setEmptyDayTiles(
+    gridEl: HTMLElement,
+    cellSize: number,
+    cellGap: number,
+    radius: number
+): void {
+    const slot = cellSize + cellGap
+    const open = `<svg xmlns='http://www.w3.org/2000/svg' width='${slot}' height='${slot}'>`
+    const inner = Math.max(cellSize - 1, 0)
+    const innerRadius = Math.max(radius - 0.5, 0)
+    setCssProps(gridEl, {
+        '--lt-heatmap-empty-tile': svgUrl(
+            `${open}<rect width='${cellSize}' height='${cellSize}' rx='${radius}'/></svg>`
+        ),
+        '--lt-heatmap-empty-outline': svgUrl(
+            `${open}<rect x='0.5' y='0.5' width='${inner}' height='${inner}' rx='${innerRadius}'` +
+                ` fill='none' stroke='black' stroke-width='1' stroke-dasharray='3 2'/></svg>`
+        )
+    })
+}
+
+/** Geometry of a daily grid, read by the CSS of the grid and its month labels */
+function setDailyGridGeometry(el: HTMLElement, config: HeatmapConfig, weekCount: number): void {
+    setCssProps(el, {
+        '--lt-heatmap-cell-size': config.cellSize,
+        '--lt-heatmap-cell-gap': config.cellGap,
+        '--lt-heatmap-weeks': String(weekCount)
+    })
+}
+
+/** A day cell of a daily heatmap: color and data attributes */
+function createDayCell(
+    gridEl: HTMLElement,
+    dateKey: string,
+    cell: HeatmapCell | undefined,
+    config: HeatmapConfig,
+    data: HeatmapData
+): HTMLElement {
+    const cellEl = gridEl.createDiv({ cls: 'lt-heatmap-cell' })
+
+    applyCellColor(cellEl, cell?.value ?? null, config.colorScheme, data.minValue, data.maxValue)
+
+    cellEl.dataset['date'] = dateKey
+    if (cell) {
+        if (cell.value !== null) {
+            cellEl.dataset['value'] = String(cell.value)
+        }
+        cellEl.dataset['count'] = String(cell.count)
+        if (cell.count > 0) {
+            cellEl.classList.add('lt-heatmap-cell--has-data')
+        }
+    }
+    return cellEl
+}
+
+/**
+ * Render daily heatmap (GitHub-style: 7 rows × N weeks).
+ *
+ * One flat CSS grid: 7 rows, one column per week, sizes set once on the grid
+ * (issue #205). With empty values shown, every day is a cell, in date order
+ * (the keyboard moves through the DOM order). With empty values hidden, only
+ * days with a value get an element, placed at their slot; the grid draws the
+ * empty days itself, so the element count follows the valued days, not the
+ * length of the range.
  */
 function renderDailyHeatmap(
     container: HTMLElement,
     data: HeatmapData,
-    config: HeatmapConfig,
-    fillableDays: boolean
+    config: HeatmapConfig
 ): HTMLElement {
     const wrapper = container.createDiv({ cls: 'lt-heatmap-wrapper' })
-
-    // Build cell lookup map for O(1) access (instead of O(n) per cell)
-    const cellMap = buildCellMap(data.cells)
 
     // Day labels column
     if (config.showDayLabels) {
@@ -183,64 +281,37 @@ function renderDailyHeatmap(
         }
     }
 
-    // Grid container
-    const gridEl = wrapper.createDiv({ cls: 'lt-heatmap-grid' })
-    setCssProps(gridEl, { gap: config.cellGap })
+    const { weeks, firstWeekStart, weekCount } = dailyGridLayout(data.minDate, data.maxDate)
 
-    // Get weeks to render
-    const weeks = getWeeksBetween(data.minDate, data.maxDate)
+    const gridEl = wrapper.createDiv({ cls: 'lt-heatmap-grid lt-heatmap-grid--daily' })
+    setDailyGridGeometry(gridEl, config, weekCount)
 
-    // Render each week as a column
-    weeks.forEach((weekStart, _weekIndex) => {
-        const weekCol = gridEl.createDiv({ cls: 'lt-heatmap-week' })
-        setCssProps(weekCol, { gap: config.cellGap })
-
-        // Render 7 days starting from the configured week start
-        for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
-            const date = addDays(weekStart, dayOffset)
-            const dateKey = formatDateISO(date)
-            const cell = cellMap.get(dateKey)
-
-            // When showEmptyValues is false, skip cells without actual data
-            if (!config.showEmptyValues && !cellHasData(cell)) {
-                // Create placeholder for grid layout. It carries its date so an
-                // update can tell when the day gains a value. It only takes
-                // clicks (fill in) when the heatmap can fill days: otherwise it
-                // stays inert, with no pointer cursor.
-                const placeholderEl = weekCol.createDiv({
-                    cls: fillableDays
-                        ? `lt-heatmap-placeholder ${FILLABLE_DAY_CLASS}`
-                        : 'lt-heatmap-placeholder'
-                })
-                setCssProps(placeholderEl, { width: config.cellSize, height: config.cellSize })
-                placeholderEl.dataset['date'] = dateKey
-                continue
-            }
-
-            const cellEl = weekCol.createDiv({ cls: 'lt-heatmap-cell' })
-            setCssProps(cellEl, { width: config.cellSize, height: config.cellSize })
-
-            applyCellColor(
-                cellEl,
-                cell?.value ?? null,
-                config.colorScheme,
-                data.minValue,
-                data.maxValue
-            )
-
-            // Store data attributes
-            cellEl.dataset['date'] = dateKey
-            if (cell) {
-                if (cell.value !== null) {
-                    cellEl.dataset['value'] = String(cell.value)
-                }
-                cellEl.dataset['count'] = String(cell.count)
-                if (cell.count > 0) {
-                    cellEl.classList.add('lt-heatmap-cell--has-data')
-                }
-            }
+    if (config.showEmptyValues) {
+        // Every day is a cell. The grid flows column by column, so creating
+        // them in date order places them and keeps DOM order = date order
+        const cellMap = buildCellMap(data.cells)
+        for (let day = 0; day < weekCount * 7; day++) {
+            const dateKey = formatDateISO(addDays(firstWeekStart, day))
+            createDayCell(gridEl, dateKey, cellMap.get(dateKey), config, data)
         }
-    })
+    } else {
+        // Only days with a value get an element; the grid's background draws
+        // the empty days (see .lt-heatmap-grid--empty-days)
+        gridEl.addClass('lt-heatmap-grid--empty-days')
+        setEmptyDayTiles(gridEl, config.cellSize, config.cellGap, DEFAULT_CELL_RADIUS_PX)
+
+        // One cell per date (the last one wins, as in a lookup map), in date
+        // order so the keyboard still moves through the days in order
+        const valued = [...buildCellMap(data.cells).entries()]
+            .filter(([, cell]) => cellHasData(cell))
+            .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        for (const [dateKey, cell] of valued) {
+            const { column, row } = dailyGridSlot(cell.date, firstWeekStart)
+            if (column < 0 || column >= weekCount) continue
+            const cellEl = createDayCell(gridEl, dateKey, cell, config, data)
+            setCssProps(cellEl, { gridColumn: String(column + 1), gridRow: String(row + 1) })
+        }
+    }
 
     // Add month labels above grid
     if (config.showMonthLabels) {
@@ -254,27 +325,25 @@ function renderDailyHeatmap(
             setCssProps(dayLabelsSpacer, { width: 28 })
         }
 
-        // Create a flex container for month label slots that matches the grid structure
-        const monthLabelsContainer = monthRow.createDiv({ cls: 'lt-heatmap-month-labels lt-flex' })
-        setCssProps(monthLabelsContainer, { gap: config.cellGap })
-
-        // Create a slot for each week - a label only lands on the first week
-        // of a month, and only when it won't collide with the previous label
+        // As wide as the grid, with one label per labeled week, placed over
+        // its week column from the inline start, so it follows the grid in a
+        // right-to-left layout. A label only lands on the first week of a
+        // month, and only when it won't collide with the previous label
         // (issue #157)
-        const labeledWeeks = planMonthLabelWeeks(weeks, config.cellSize, config.cellGap)
-        for (let weekIndex = 0; weekIndex < weeks.length; weekIndex++) {
+        const monthLabelsContainer = monthRow.createDiv({
+            cls: 'lt-heatmap-month-labels lt-heatmap-month-labels--daily'
+        })
+        setDailyGridGeometry(monthLabelsContainer, config, weekCount)
+
+        const slotWidth = config.cellSize + config.cellGap
+        for (const weekIndex of planMonthLabelWeeks(weeks, config.cellSize, config.cellGap)) {
             const weekStart = weeks[weekIndex]
             if (!weekStart) continue
-
-            const slot = monthLabelsContainer.createDiv({
-                cls: 'lt-heatmap-month-slot lt-flex-shrink-0'
+            const label = monthLabelsContainer.createDiv({
+                cls: 'lt-heatmap-month-label',
+                text: getMonthName(weekStart)
             })
-            setCssProps(slot, { width: config.cellSize })
-
-            if (labeledWeeks.has(weekIndex)) {
-                slot.textContent = getMonthName(weekStart)
-                slot.classList.add('lt-heatmap-month-label')
-            }
+            setCssProps(label, { insetInlineStart: weekIndex * slotWidth })
         }
 
         // Insert month row before wrapper

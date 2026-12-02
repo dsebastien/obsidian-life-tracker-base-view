@@ -1173,8 +1173,51 @@
         grid-template-columns: repeat(4, 1fr);
     }
 
-    .lt-heatmap-week {
-        @apply flex flex-col gap-0.5;
+    /* Daily heatmap: one flat grid, 7 rows by one column per week (issue
+       #205). Sizes come from custom properties set once on the grid, never
+       from each cell. The explicit width keeps the scroll width right. */
+    .lt-heatmap-grid.lt-heatmap-grid--daily {
+        display: grid;
+        grid-template-rows: repeat(7, var(--lt-heatmap-cell-size));
+        grid-template-columns: repeat(var(--lt-heatmap-weeks), var(--lt-heatmap-cell-size));
+        grid-auto-flow: column;
+        gap: var(--lt-heatmap-cell-gap);
+        width: calc(
+            var(--lt-heatmap-weeks) * (var(--lt-heatmap-cell-size) + var(--lt-heatmap-cell-gap)) -
+                var(--lt-heatmap-cell-gap)
+        );
+        @apply relative flex-shrink-0;
+        /* Own stacking context: the empty-day pattern (z-index -1) stays
+           above the card and below the cells */
+        z-index: 0;
+    }
+
+    /* Higher specificity than the embedded and mobile cell sizes: the
+       configured cell size always applies, as the inline sizes did before */
+    .lt-heatmap-grid.lt-heatmap-grid--daily > .lt-heatmap-cell,
+    .lt-heatmap-grid.lt-heatmap-grid--daily > .lt-heatmap-placeholder {
+        width: var(--lt-heatmap-cell-size);
+        height: var(--lt-heatmap-cell-size);
+    }
+
+    /* Empty values hidden: the empty days are drawn by the grid, with no
+       element per day (issue #205). A mask tile of one slot (cell plus gap,
+       a rounded square set by the renderer) repeats over the grid and lets
+       the empty color through, so theme changes apply. */
+    .lt-heatmap-grid--empty-days::before,
+    .lt-high-contrast .lt-heatmap-grid--empty-days::after {
+        content: '';
+        @apply absolute inset-0 pointer-events-none;
+        z-index: -1;
+        mask-repeat: repeat;
+        mask-position: 0 0;
+        mask-size: calc(var(--lt-heatmap-cell-size) + var(--lt-heatmap-cell-gap))
+            calc(var(--lt-heatmap-cell-size) + var(--lt-heatmap-cell-gap));
+    }
+
+    .lt-heatmap-grid--empty-days::before {
+        background-color: var(--lt-heatmap-empty, var(--background-modifier-border));
+        mask-image: var(--lt-heatmap-empty-tile);
     }
 
     .lt-heatmap-cell {
@@ -1189,16 +1232,19 @@
         --tw-ring-offset-color: var(--background-primary);
     }
 
-    /* Placeholder cell for grid layout when showEmptyValues is false */
-    /* Shows the grid background but is non-interactive (no hover, no tooltip) */
+    /* Placeholder cell for grid layout when showEmptyValues is false (weekly
+       and coarser). Non-interactive (no hover, no tooltip). A daily heatmap
+       draws its empty days on the grid instead, and uses one placeholder of
+       the --day kind at the empty day under the pointer when days can be
+       filled in. */
     .lt-heatmap-placeholder {
         @apply block rounded-sm flex-shrink-0;
         background-color: var(--lt-heatmap-empty, var(--background-modifier-border));
         pointer-events: none;
     }
 
-    /* An empty day of a daily heatmap that can be filled in (only set when the
-       heatmap can fill days): hover shows its date, click fills it in */
+    /* The empty day under the pointer of a daily heatmap that can fill days:
+       hover shows its date, click fills it in */
     .lt-heatmap-placeholder--day {
         @apply cursor-pointer;
         pointer-events: auto;
@@ -1257,12 +1303,21 @@
         @apply flex;
     }
 
-    .lt-heatmap-month-slot {
-        /* Width is set dynamically in JS to match config.cellSize */
-        /* Allow text to overflow into adjacent empty slots. No wrapping: in a
-           note's reading view (overflow-wrap: anywhere) a 12px slot broke
-           "Sep" into one letter per line */
-        @apply flex-shrink-0 overflow-visible whitespace-nowrap;
+    /* Daily heatmap: as wide as the grid (same custom properties), one label
+       per labeled week, placed over its week column by the renderer */
+    .lt-heatmap-month-labels--daily {
+        @apply relative flex-shrink-0 h-4;
+        width: calc(
+            var(--lt-heatmap-weeks) * (var(--lt-heatmap-cell-size) + var(--lt-heatmap-cell-gap)) -
+                var(--lt-heatmap-cell-gap)
+        );
+    }
+
+    /* The text overflows to the right of its week. No wrapping: in a note's
+       reading view (overflow-wrap: anywhere) a 12px slot broke "Sep" into
+       one letter per line */
+    .lt-heatmap-month-labels--daily > .lt-heatmap-month-label {
+        @apply absolute top-0 whitespace-nowrap;
     }
 
     .lt-heatmap-month-label {
@@ -4390,6 +4445,13 @@
 
     .lt-high-contrast .lt-heatmap-placeholder {
         border: 1px dashed var(--text-faint);
+    }
+
+    /* The empty days a daily grid draws (issue #205): a dashed outline tile
+       over the empty color, like the placeholder border above */
+    .lt-high-contrast .lt-heatmap-grid--empty-days::after {
+        background-color: var(--text-faint);
+        mask-image: var(--lt-heatmap-empty-outline);
     }
 
     /* Focus must be unmistakable */
