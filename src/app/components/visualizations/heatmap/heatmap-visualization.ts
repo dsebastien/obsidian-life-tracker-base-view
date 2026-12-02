@@ -26,6 +26,8 @@ import {
     LONG_PRESS_MS,
     type EmptyDayGrid,
     canFillDays,
+    distanceFromScrollEnd,
+    scrollEndPosition,
     cellClickAction,
     cellMenuItems,
     dailyGridWidth,
@@ -299,7 +301,9 @@ export class HeatmapVisualization extends BaseVisualization {
         }
         this.pendingScrollFrame = window.requestAnimationFrame(() => {
             this.pendingScrollFrame = null
-            scrollEl.scrollLeft = scrollEl.scrollWidth
+            // The element's own window: the view can sit in a popout window
+            const rtl = scrollEl.win.getComputedStyle(scrollEl).direction === 'rtl'
+            scrollEl.scrollLeft = scrollEndPosition(scrollEl.scrollWidth, rtl)
         })
     }
 
@@ -600,8 +604,11 @@ export class HeatmapVisualization extends BaseVisualization {
         this.detachScrollTracking?.()
 
         const onScroll = (): void => {
-            const distanceFromEnd =
-                scrollEl.scrollWidth - scrollEl.clientWidth - scrollEl.scrollLeft
+            const distanceFromEnd = distanceFromScrollEnd(
+                scrollEl.scrollWidth,
+                scrollEl.clientWidth,
+                scrollEl.scrollLeft
+            )
             // A cell plus its gap of slack still counts as "at the end"
             const slack = this.heatmapConfig.cellSize + this.heatmapConfig.cellGap
             this.wasScrolledToEnd = distanceFromEnd <= slack
