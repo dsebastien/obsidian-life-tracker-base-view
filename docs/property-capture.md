@@ -51,8 +51,9 @@ hovering a day whose only note says `⭐⭐` reads `⭐⭐`, not `2`.
 
 A number the plugin worked out stays a number, even when it equals one of your
 mapped numbers: a day or week that combines several notes (averaged or summed),
-a moving average, or a running total. Overlays, scatter charts, and bubble charts
-always show numbers.
+a moving average, or a running total. With **Show empty values** on, a note
+without a value counts too: a day with one `⭐⭐` and one blank note shows the
+number. Overlays and radar, scatter, and bubble charts always show numbers.
 
 - When several texts map to the same number, the tooltip shows the first one in
   the list.
