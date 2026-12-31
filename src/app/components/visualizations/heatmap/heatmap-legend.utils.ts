@@ -28,7 +28,9 @@ export function formatLegendLabel(
     const colorsDays = String(numeric) === key
     const texts = colorsDays ? resolveValueLabels(numeric, valueMapping) : []
     if (texts.length === 0 || (numeric === 0 && hasUnlistedDay)) {
-        texts.push(formatValue(numeric, valueFormat, () => key))
+        const number = formatValue(numeric, valueFormat, () => key)
+        // A text can be the number itself (`0` → 0): it says it once
+        if (!texts.includes(number)) texts.push(number)
     }
     return texts.join(TEXT_SEPARATOR)
 }
