@@ -71,6 +71,8 @@ describe('formatLegendLabel with a value mapping (issue #163)', () => {
         expect(formatLegendLabel('0', 'duration-mm-ss', mapping, true)).toBe('none / 0:00')
         expect(formatLegendLabel('0', undefined, mapping, false)).toBe('none')
         expect(formatLegendLabel('1', undefined, mapping, true)).toBe('home')
+        // A text that is the number itself is not said twice
+        expect(formatLegendLabel('0', undefined, { '0': 0, 'home': 1 }, true)).toBe('0')
         // Without a text for 0, the number says it all
         expect(formatLegendLabel('0', undefined, { home: 1 }, true)).toBe('0')
     })
