@@ -37,6 +37,7 @@ Right-click the overlay card and select **Edit overlay** to:
 - Toggle individual visualization hiding
 - Choose a **Value format**: a number, or a duration read from seconds (`m:ss`) or minutes (`h:mm`), for the axis and tooltips
 - Choose how **Outliers** are handled: fit the scale to the bulk of the data (default) or show all values
+- Turn on **Reverse y-axis** (range charts only): the smallest value goes on top
 
 Changes show as soon as you save the overlay.
 
@@ -85,6 +86,14 @@ Value handling:
   and small-hours start times cluster on one band instead of jumping between
   the axis ends.
 - A period missing either property shows no bar.
+
+**Reverse y-axis**: by default the axis grows upward, so a night is drawn with
+bedtime at the bottom and wake-up at the top. Turn on **Reverse y-axis** in the
+overlay editor (right-click the card) to put the smallest value on top: a night
+then reads from bedtime down to wake-up, in time order, like a calendar. Only
+the direction changes; the values, the tooltips and the CSV export stay the
+same. The option shows only when the chart type is **Range chart**
+(`reverseYAxis: true` on the overlay in the `.base` file).
 
 Per-period aggregation, reference lines, targets, and the legend do not apply
 to range charts; clicking a bar opens the period's notes, and CSV export

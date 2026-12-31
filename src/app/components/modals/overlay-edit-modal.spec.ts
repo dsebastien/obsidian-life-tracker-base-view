@@ -7,13 +7,14 @@ describe('overlayUpdateFromEditResult', () => {
     test('writes every field the modal edits, value format and outliers included', () => {
         const result: OverlayEditResult = {
             displayName: 'Sleep vs pace',
-            visualizationType: VisualizationType.LineChart,
+            visualizationType: VisualizationType.RangeChart,
             propertyIds: ['note.sleep', 'note.pace'] as BasesPropertyId[],
             referenceLines: undefined,
             hideIndividualVisualizations: true,
             aggregationMethod: 'sum',
             valueFormat: 'duration-mm-ss',
-            outliers: 'show-all'
+            outliers: 'show-all',
+            reverseYAxis: true
         }
         expect(overlayUpdateFromEditResult(result)).toEqual({ ...result })
     })
@@ -26,11 +27,14 @@ describe('overlayUpdateFromEditResult', () => {
             hideIndividualVisualizations: false,
             aggregationMethod: undefined,
             valueFormat: undefined,
-            outliers: undefined
+            outliers: undefined,
+            reverseYAxis: undefined
         })
         expect('valueFormat' in update).toBe(true)
         expect(update.valueFormat).toBeUndefined()
         expect('outliers' in update).toBe(true)
         expect(update.outliers).toBeUndefined()
+        expect('reverseYAxis' in update).toBe(true)
+        expect(update.reverseYAxis).toBeUndefined()
     })
 })

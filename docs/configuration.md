@@ -314,7 +314,8 @@ columnConfigs:
 Leave a key out to keep its default. An unknown value is ignored. Overlays
 (`overlayConfigs`) accept `valueFormat` and `outliers` too, but not
 `excludeOutliersFromAverage` or `breakLineAcrossGaps`: an overlay always keeps
-one continuous line.
+one continuous line. A range chart overlay also accepts `reverseYAxis: true`,
+which puts the smallest value at the top of the y-axis (absent: off).
 
 `displayName` is written on every card automatically, and the card doesn't
 show it. To name a card, set `title` (or use **Card title…**).
@@ -334,6 +335,7 @@ Stored per view. Access via overlay card context menu.
 | Aggregation                    | Average (default) or Sum — applied to all properties |
 | Value format                   | Number (default) or a duration format                |
 | Outliers                       | Fit the scale to the bulk (default) or Show all      |
+| Reverse y-axis                 | Off (default) or On — range charts only              |
 | Hide individual visualizations | Hide separate cards for overlay props                |
 
 ## Scale Presets
