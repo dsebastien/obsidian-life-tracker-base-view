@@ -445,6 +445,19 @@ describe('resolveValueLabels', () => {
         expect(resolveValueLabels(0, { '': 0, ' ': 0, 'none': 0 })).toEqual(['none'])
     })
 
+    test('leaves a text out when a note with it gets the number of an earlier one', () => {
+        // Notes match without regard to case, so a note saying "home" counts as 1
+        const mapping = { Home: 1, home: 2, office: 2 }
+        expect(resolveValueLabels(1, mapping)).toEqual(['Home'])
+        expect(resolveValueLabels(2, mapping)).toEqual(['office'])
+        expect(resolveValueLabels(1, { Home: 1, home: 1 })).toEqual(['Home', 'home'])
+    })
+
+    test('leaves a text out when no note can match it', () => {
+        // Only in a data.json edited by hand: the settings page trims
+        expect(resolveValueLabels(1, { ' home': 1, 'office': 1 })).toEqual(['office'])
+    })
+
     test('returns nothing without a value, a mapping or a match', () => {
         expect(resolveValueLabels(null, { home: 1 })).toEqual([])
         expect(resolveValueLabels(1, null)).toEqual([])

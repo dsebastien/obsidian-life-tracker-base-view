@@ -174,8 +174,11 @@ export function extractNumberWithMapping(
 
 /**
  * Reverse of {@link extractNumberWithMapping}: every text a value mapping pairs
- * with exactly that number, in the order of the settings page. A blank text is
- * never a label: that page stores `'' → 0` as soon as a mapping row is added.
+ * with exactly that number, in the order of the settings page.
+ *
+ * Only a text that gives a note this number: with `Home` → 1 and `home` → 2, a
+ * note saying "home" counts as 1, so nothing has 2 because of it. A blank text
+ * gives no number (that page stores `'' → 0` as soon as a mapping row is added).
  *
  * @example
  * resolveValueLabels(4, { "weekend": 4, "home": 1, "vacation": 4 }) // returns ["weekend", "vacation"]
@@ -185,7 +188,9 @@ export function resolveValueLabels(
     mapping: Record<string, number> | null | undefined
 ): string[] {
     if (value === null || value === undefined || !mapping) return []
-    return Object.keys(mapping).filter((key) => key.trim() !== '' && mapping[key] === value)
+    return Object.keys(mapping).filter(
+        (key) => mapping[key] === value && extractNumberWithMapping(key, mapping) === value
+    )
 }
 
 /**
