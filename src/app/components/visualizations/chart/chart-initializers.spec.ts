@@ -58,14 +58,21 @@ function byDay(points: VisualizationDataPoint[], method: AggregationMethod = 'av
     return aggregateForChart(points, propertyId, 'Rating', TimeGranularity.Daily, method)
 }
 
-/** Tooltip rows of a chart created for this data and this card config */
-function tooltipRows(chartData: ChartData, config: Partial<ChartConfig> = {}): string[][] {
+/**
+ * Tooltip rows of a chart created for this data and this card config. `real`
+ * holds the values when the chart draws some of them at the edge of the scale
+ */
+function tooltipRows(
+    chartData: ChartData,
+    config: Partial<ChartConfig> = {},
+    real: ChartData = chartData
+): string[][] {
     const chartConfig = { ...baseConfig, ...config }
     const chart = initCartesianChart(
         chartJsStandIn.Chart,
         {} as CanvasRenderingContext2D,
         chartData,
-        () => chartData,
+        () => real,
         buildCartesianModel(chartData, chartConfig, undefined),
         chartConfig,
         () => undefined
@@ -113,6 +120,13 @@ describe('cartesian tooltip: value mapping labels (issue #193)', () => {
         expect(tooltipRows(perNote, { ...config, xAxisSource: 'date-per-note' })).toEqual(expected)
         const byName = aggregateForNoteChart(points, propertyId, 'Rating')
         expect(tooltipRows(byName, { ...config, xAxisSource: 'note-name' })).toEqual(expected)
+    })
+
+    test('a value drawn at the edge of the scale shows its text and says so', () => {
+        const chartData = byDay([note(1, 3)])
+        const drawn = structuredClone(chartData)
+        drawn.datasets[0]!.data = [2]
+        expect(tooltipRows(drawn, {}, chartData)).toEqual([['Rating: ⭐⭐⭐ (outside the scale)']])
     })
 
     test('a period that also holds a note without a value stays a number', () => {

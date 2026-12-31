@@ -3,6 +3,7 @@ import type { App, BasesPropertyId } from 'obsidian'
 import { HeatmapVisualization } from './heatmap-visualization'
 import { getVisualizationConfig } from '../../../view/visualization-config.helper'
 import {
+    TimeGranularity,
     VisualizationType,
     createDefaultPropertyDefinition,
     type ColumnVisualizationConfig,
@@ -111,6 +112,48 @@ describe('heatmap cell tooltip', () => {
         card.render([sick])
         expect(says()).toEqual(['Rating: 0.00'])
     })
+
+    test('a second note that joins the day takes the text away, in place', () => {
+        const card = createCard({ valueMapping })
+        card.render(notesOfTheDay(2))
+        const cell = {
+            classList: anyElement(),
+            dataset: { date: '2026-11-01', value: '2', count: '1' }
+        }
+        card['gridEl'] = anyElement({ querySelectorAll: () => [anyElement(cell)] })
+        const says = (): string | undefined => card['formatCellTooltip'](anyElement(cell))?.value
+        expect(says()).toBe('Rating: ⭐⭐')
+
+        card.update(notesOfTheDay(1, 3))
+        expect(says()).toBe('Rating: 2.00')
+
+        card.update(notesOfTheDay(2))
+        expect(says()).toBe('Rating: ⭐⭐')
+    })
+
+    /** An element that keeps the data attributes of everything created in it */
+    function cellRecorder(cells: DOMStringMap[], dataset: DOMStringMap = {}): HTMLElement {
+        const create = (): HTMLElement => {
+            const created: DOMStringMap = {}
+            cells.push(created)
+            return cellRecorder(cells, created)
+        }
+        return anyElement({ createDiv: create, createSpan: create, dataset })
+    }
+
+    test.each(Object.values(TimeGranularity))(
+        'the cell drawn for a %s period with one note shows its text',
+        (granularity) => {
+            const cells: DOMStringMap[] = []
+            const card = createCard({ valueMapping }, {}, cellRecorder(cells))
+            card['heatmapConfig'].granularity = granularity
+            card.render(notesOfTheDay(2))
+            const says = cells
+                .filter((dataset) => dataset['value'] !== undefined)
+                .map((dataset) => card['formatCellTooltip'](anyElement({ dataset }))?.value)
+            expect(says).toEqual(['Rating: ⭐⭐'])
+        }
+    )
 
     test('without a mapping, the value format of the card applies', () => {
         expect(dayTooltip([330], {}, 'duration-mm-ss')).toBe('Rating: 5:30')

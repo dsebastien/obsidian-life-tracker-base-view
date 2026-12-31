@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import type { BasesPropertyId, QueryController } from 'obsidian'
 import { LifeTrackerView } from './life-tracker-view'
-import { COLUMN_CONFIGS_KEY } from './column-config.service'
+import { COLUMN_CONFIGS_KEY, OVERLAY_CONFIGS_KEY } from './column-config.service'
 import { LifeTrackerPlugin } from '../plugin'
 import { ChartLoaderService } from '../services/chart-loader.service'
 import { ChartVisualization } from '../components/visualizations/chart/chart-visualization'
@@ -55,8 +55,15 @@ async function createPlugin(definitions: PropertyDefinition[]) {
     return { plugin, disk }
 }
 
-/** An open base on these ratings, one note a day: a line chart and a heatmap */
-function openBase(plugin: LifeTrackerPlugin, ratings: string[]) {
+/**
+ * An open base on these ratings, one note a day: a line chart and a heatmap,
+ * after an overlay of the rating and a second property when asked for
+ */
+function openBase(
+    plugin: LifeTrackerPlugin,
+    ratings: string[],
+    { withOverlay = false }: { withOverlay?: boolean } = {}
+) {
     const classes = new Map<string, boolean>()
     const container = anyElement({
         classList: {
@@ -83,12 +90,26 @@ function openBase(plugin: LifeTrackerPlugin, ratings: string[]) {
                 card('line', VisualizationType.LineChart),
                 card('heatmap', VisualizationType.Heatmap)
             ]
-        }
+        },
+        ...(withOverlay
+            ? {
+                  pinnedCards: ['overlay:both'],
+                  [OVERLAY_CONFIGS_KEY]: {
+                      both: {
+                          id: 'both',
+                          propertyIds: [propertyId, 'note.other'],
+                          visualizationType: VisualizationType.LineChart,
+                          displayName: 'Both',
+                          configuredAt: 0
+                      }
+                  }
+              }
+            : {})
     }
     view.config = {
         get: (key: string) => stored[key],
         set: () => undefined,
-        getOrder: () => [propertyId],
+        getOrder: () => (withOverlay ? [propertyId, 'note.other'] : [propertyId]),
         getDisplayName: () => 'Rating'
     } as never
     view.data = {
@@ -153,6 +174,19 @@ describe('an open base follows its property definitions (issue #193)', () => {
             line: ['Rating: none', 'Rating: 0', 'Rating: home'],
             heatmap: ['Rating: none', 'Rating: 0.00', 'Rating: home']
         })
+    })
+
+    test('an overlay shows numbers, the new ones after a change outside the app', async () => {
+        const { plugin, disk } = await createPlugin([ratingDefinition({ bad: 1, great: 3 })])
+        const { view, tooltips } = openBase(plugin, ['bad', 'great'], { withOverlay: true })
+        // Drawn first: it finds no data of the other cards to reuse
+        expect([...view['visualizations'].keys()]).toEqual(['both', 'line', 'heatmap'])
+        expect((await tooltips())['both']).toEqual(['Rating: 1', 'Rating: 3'])
+
+        disk.definitions = [ratingDefinition({ bad: 5, great: 6 })]
+        await plugin.onExternalSettingsChange()
+
+        expect((await tooltips())['both']).toEqual(['Rating: 5', 'Rating: 6'])
     })
 
     test('a deleted definition takes its texts along', async () => {
