@@ -419,4 +419,15 @@ describe('resolveValueLabel', () => {
         expect(resolveValueLabel(null, mapping)).toBeNull()
         expect(resolveValueLabel(1, null)).toBeNull()
     })
+
+    test('returns the first text when several map to the value', () => {
+        expect(resolveValueLabel(1, { fine: 1, ok: 1, great: 2 })).toBe('fine')
+    })
+
+    test('never returns a blank text', () => {
+        // "Add value mapping" stores '' → 0 before the user types anything
+        expect(resolveValueLabel(0, { '': 0 })).toBeNull()
+        expect(resolveValueLabel(0, { '   ': 0 })).toBeNull()
+        expect(resolveValueLabel(0, { '': 0, 'bad': 0 })).toBe('bad')
+    })
 })

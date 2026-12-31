@@ -32,4 +32,17 @@ describe('formatHeatmapTooltip value label', () => {
         )
         expect(t.value).toBe('Rating: 1.50')
     })
+    it('keeps the number when only a blank mapping row matches', () => {
+        const t = formatHeatmapTooltip(
+            date,
+            0,
+            1,
+            'Rating',
+            TimeGranularity.Daily,
+            null,
+            undefined,
+            { '': 0 }
+        )
+        expect(t.value).toBe('Rating: 0.00')
+    })
 })

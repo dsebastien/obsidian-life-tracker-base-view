@@ -174,8 +174,12 @@ export function extractNumberWithMapping(
 
 /**
  * Reverse of {@link extractNumberWithMapping}: the text a value mapping pairs
- * with a number, for display. Null when no entry maps to exactly that number
- * (e.g. a day averaged from several entries).
+ * with a number, for display. Null when no entry maps to exactly that number.
+ * The first entry wins when several map to it. A blank text is never a label:
+ * the settings page stores `'' → 0` as soon as a mapping row is added.
+ *
+ * Only for a value that is one entry of the user: a combined value (average,
+ * sum, running total) can land on a mapped number without being that text.
  *
  * @example
  * resolveValueLabel(2, { "⭐": 1, "⭐⭐": 2 }) // returns "⭐⭐"
@@ -185,7 +189,7 @@ export function resolveValueLabel(
     mapping: Record<string, number> | null | undefined
 ): string | null {
     if (value === null || value === undefined || !mapping) return null
-    return Object.keys(mapping).find((key) => mapping[key] === value) ?? null
+    return Object.keys(mapping).find((key) => key.trim() !== '' && mapping[key] === value) ?? null
 }
 
 /**
