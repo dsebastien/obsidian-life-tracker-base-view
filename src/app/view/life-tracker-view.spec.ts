@@ -9,6 +9,7 @@ import { HeatmapVisualization } from '../components/visualizations/heatmap/heatm
 import {
     VisualizationType,
     createDefaultPropertyDefinition,
+    type DiscreteHeatmapColorScheme,
     type PluginSettings,
     type PropertyDefinition,
     type ValueMapping
@@ -18,7 +19,10 @@ import {
     chartJsStandIn,
     chartTooltipRows,
     heatmapCell,
-    installDomStandIns
+    heatmapLegendLabels,
+    installDomStandIns,
+    recordingElement,
+    type CreatedNode
 } from '../../test-stand-ins'
 
 const propertyId = 'note.rating' as BasesPropertyId
@@ -64,10 +68,14 @@ async function createPlugin(definitions: PropertyDefinition[]) {
 function openBase(
     plugin: LifeTrackerPlugin,
     ratings: string[],
-    { withOverlay = false }: { withOverlay?: boolean } = {}
+    {
+        withOverlay = false,
+        heatmapColors
+    }: { withOverlay?: boolean; heatmapColors?: DiscreteHeatmapColorScheme } = {}
 ) {
     const classes = new Map<string, boolean>()
-    const container = anyElement({
+    const created: CreatedNode[] = []
+    const container = recordingElement(created, {
         classList: {
             toggle: (name: string, on: boolean) => classes.set(name, on),
             remove: (name: string) => classes.delete(name)
@@ -90,7 +98,7 @@ function openBase(
         [COLUMN_CONFIGS_KEY]: {
             [propertyId]: [
                 card('line', VisualizationType.LineChart),
-                card('heatmap', VisualizationType.Heatmap)
+                { ...card('heatmap', VisualizationType.Heatmap), colorScheme: heatmapColors }
             ]
         },
         ...(withOverlay
@@ -110,7 +118,9 @@ function openBase(
     }
     view.config = {
         get: (key: string) => stored[key],
-        set: () => undefined,
+        set: (key: string, value: unknown) => {
+            stored[key] = value
+        },
         getOrder: () => (withOverlay ? [propertyId, 'note.other'] : [propertyId]),
         getDisplayName: () => 'Rating'
     } as never
@@ -139,7 +149,10 @@ function openBase(
         }
         return result
     }
-    return { view, classes, tooltips }
+    /** The legend of the heatmap as it is drawn now, when it has its own colors */
+    const legend = (): string[] => heatmapLegendLabels(created)
+
+    return { view, classes, tooltips, legend }
 }
 
 describe('an open base follows its property definitions (issue #193)', () => {
@@ -210,6 +223,72 @@ describe('an open base follows its property definitions (issue #193)', () => {
 
         // Without the mapping, the text reads as the number it starts with
         expect(await tooltips()).toEqual({ line: ['Rating: 1'], heatmap: ['Rating: 1.00'] })
+    })
+
+    describe('the legend of a heatmap with its own colors (issue #163)', () => {
+        const colors = (...values: string[]): DiscreteHeatmapColorScheme => ({
+            kind: 'discrete',
+            empty: '#ffffff',
+            mapping: Object.fromEntries(values.map((value) => [value, '#0072b2']))
+        })
+
+        test('follows a text edited in the settings', async () => {
+            const { plugin } = await createPlugin([ratingDefinition({ home: 1, office: 2 })])
+            const { legend } = openBase(plugin, ['home'], { heatmapColors: colors('1', '2') })
+            expect(legend()).toEqual(['home', 'office'])
+
+            await plugin.updateSettings(
+                (draft) => {
+                    draft.propertyDefinitions[0]!.valueMapping = { home: 1, train: 2, bus: 2 }
+                },
+                { type: 'property-definitions-changed' }
+            )
+
+            expect(legend()).toEqual(['home', 'train / bus'])
+        })
+
+        test('follows a mapping changed outside the app', async () => {
+            const { plugin, disk } = await createPlugin([ratingDefinition({ home: 1, office: 2 })])
+            const { legend } = openBase(plugin, ['home'], { heatmapColors: colors('1', '2') })
+
+            disk.definitions = [ratingDefinition({ office: 1, home: 2 })]
+            await plugin.onExternalSettingsChange()
+
+            expect(legend()).toEqual(['office', 'home'])
+        })
+
+        test('follows the colors chosen on the card', async () => {
+            const { plugin } = await createPlugin([ratingDefinition({ home: 1, office: 2 })])
+            const { view, legend } = openBase(plugin, ['home'], { heatmapColors: colors('1') })
+            expect(legend()).toEqual(['home'])
+
+            view['handleCardMenuAction'](
+                { type: 'configureColorScheme', colorScheme: colors('2', '3') },
+                propertyId,
+                'heatmap',
+                'Rating'
+            )
+
+            expect(legend()).toEqual(['office', '3'])
+        })
+
+        test('stays when only the notes change', async () => {
+            const { plugin } = await createPlugin([ratingDefinition({ home: 1, office: 2 })])
+            const { view, legend, tooltips } = openBase(plugin, ['home'], {
+                heatmapColors: colors('1', '2')
+            })
+            const card = view['visualizations'].get('heatmap')
+
+            view.data = {
+                data: [{ file: { path: '2026-11-01.md' }, getValue: () => 'office' }]
+            } as never
+            view.onDataUpdated()
+
+            // The cells were redrawn in place, on the same card
+            expect((await tooltips())['heatmap']).toEqual(['Rating: office'])
+            expect(view['visualizations'].get('heatmap')).toBe(card!)
+            expect(legend()).toEqual(['home', 'office'])
+        })
     })
 
     test('high contrast switched on outside the app reaches the container', async () => {
