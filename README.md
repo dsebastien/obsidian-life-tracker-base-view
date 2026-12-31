@@ -220,7 +220,7 @@ Property definitions let you configure which frontmatter properties to track acr
 - **Property name**: The frontmatter key to track (e.g., `mood`, `weight`, `exercise`)
 - **Type**: text, number, checkbox, date, datetime, list, or tags
 - **Constraints**: Optional min/max for numbers, allowed values for text/list/tags
-- **Value mapping** (text properties): map text/emoji values to numbers so they can be charted — e.g. `⭐` → 1, `⭐⭐` → 2, or `bad`/`ok`/`great` → 1/2/3. Notes keep showing the original text; visualizations use the mapped numbers. Great for tracking mood or ratings with emoji.
+- **Value mapping** (text properties): map text/emoji values to numbers so they can be charted — e.g. `⭐` → 1, `⭐⭐` → 2, or `bad`/`ok`/`great` → 1/2/3. Notes keep showing the original text; visualizations use the mapped numbers, and heatmap, line, bar and area tooltips show the text back for a single note. Great for tracking mood or ratings with emoji.
 - **Value direction**: say whether higher is better (mood, steps) or lower is better (weight, screen time). The trend arrow then turns green when things improve and red when they don't, and heatmaps default to a matching color. Leave it neutral and nothing is judged.
 - **Value emojis**: give values or ranges their own emoji (`1-2` → 😞, `3` → 😐, `4-5` → 😄). They appear in tooltips and as one-tap buttons in the capture dialog, so you can log a 5 by tapping 😄.
 - **Default value**: Pre-filled when capturing new data

@@ -46,9 +46,19 @@ visualizations and aggregations use the mapped numbers. This is ideal for
 tracking mood, energy, or ratings with emoji or words like `bad` / `ok` /
 `great` and still getting heatmaps, trends, and averages.
 
-Heatmap and chart tooltips show the text back: hovering a day whose value is
-`2` reads `⭐⭐`. A value that matches no entry, such as an average of several
-entries, shows as a number.
+Tooltips on heatmaps and on line, bar, and area charts show the text back:
+hovering a day whose only note says `⭐⭐` reads `⭐⭐`, not `2`.
+
+A number the plugin worked out stays a number, even when it equals one of your
+mapped numbers: a day or week that combines several notes (averaged or summed),
+a moving average, or a running total. Overlays, scatter charts, and bubble charts
+always show numbers.
+
+- When several texts map to the same number, the tooltip shows the first one in
+  the list.
+- A text that is not in the list counts as `0`. If one of your texts maps to `0`,
+  the tooltip shows that text for such a note too. Start your scale at `1` to tell
+  them apart.
 
 ### Value direction (higher or lower is better)
 
@@ -97,7 +107,8 @@ perfect score. Where they show up:
   matching the current value is outlined.
 
 Different from **value mapping** above, which goes the other way (text → number,
-for input). A property can use both.
+for input). A property can use both: where a tooltip shows the mapped text, it
+replaces the number and its emoji.
 
 ## Capture Command
 

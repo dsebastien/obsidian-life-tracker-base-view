@@ -278,9 +278,18 @@ When the "Capture properties" command is invoked from a custom base view (Life T
 - `valueEmojis` maps a value or range to an emoji — issue #22. Keys are an exact value (`3`) or an inclusive range (`1-2`, `1..2`, `-5--1`); reversed ranges are normalized, unparseable keys are ignored at render time and flagged in settings
 - Exact keys beat ranges, so `{ "0-10": "🙂", "10": "🎉" }` still celebrates a perfect score. Among overlapping ranges, the first configured one wins
 - Distinct from `valueMapping`, which converts text → number for input. `valueEmojis` goes number → emoji for display; a property may use both
-- Rendered in heatmap tooltips and in cartesian/scatter/bubble chart tooltips (prefixed to the value), and as one-tap entry buttons under the number editor. Pie/doughnut/polar/radar tooltips show category distributions, not tracked values, so they carry no emoji.
+- Rendered in heatmap tooltips and in cartesian/scatter/bubble chart tooltips (prefixed to the value), and as one-tap entry buttons under the number editor. Pie/doughnut/polar/radar tooltips show category distributions, not tracked values, so they carry no emoji. A value mapping label replaces the number and its emoji (see Value Mapping Labels)
 - The button highlighted in the editor is resolved with the same precedence as the tooltip (`findEmojiEntry`), so the selected button and the displayed emoji can never disagree — including for values inside a range. A range button records its lower bound — the only member of a range that can be named unambiguously
 - Emoji quick-entry is not rendered in compact grid cells: the row would not fit and cards must stay visually stable
+
+## Value Mapping Labels
+
+- Tooltips of heatmaps and of line, bar and area charts show the `valueMapping` text paired with a value (`⭐⭐` for 2) instead of the number and its emoji — issue #193. Only for a value that is exactly one entry of the user: a heatmap cell with `count === 1`, a chart point with exactly one note (`isSingleEntryPoint`). On the per-note axes that is every point
+- A number the plugin computed is never labelled, even when it equals a mapped number: a period combining several notes (average or sum), a moving average, a running total (its first point included), the 0/1 presence of a list value (`ChartDataset.isPresence`). It shows as before, emoji included
+- The count is the number of notes in the period, so with "Show empty values" on, a note without a value next to a single entry also turns the label off
+- Several texts mapped to one number: the first one listed is shown. A blank text is never a label: the settings page stores `'' → 0` as soon as a mapping row is added
+- Known limit: text that matches no entry becomes 0 (see Range Charts), and data points keep only that 0. When an entry maps to 0, a single such note therefore reads as that entry's text
+- Unchanged everywhere else: overlays (no single property definition), scatter, bubble, pie, doughnut, polar and radar tooltips, axis ticks, records and CSV
 
 ## Heatmap Aggregation
 
