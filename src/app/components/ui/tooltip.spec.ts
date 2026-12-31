@@ -46,6 +46,19 @@ describe('formatHeatmapTooltip value label', () => {
         )
         expect(t.value).toBe('Rating: 0.00')
     })
+    it('names the text of the note when another one differs from an earlier text by case only', () => {
+        const t = formatHeatmapTooltip(
+            date,
+            2,
+            1,
+            'Place',
+            TimeGranularity.Daily,
+            null,
+            undefined,
+            { Home: 1, home: 2, office: 2 }
+        )
+        expect(t.value).toBe('Place: office')
+    })
 })
 
 describe('formatHeatmapTooltip on days combining several notes', () => {

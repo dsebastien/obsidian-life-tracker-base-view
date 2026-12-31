@@ -45,6 +45,13 @@ describe('formatLegendLabel with a value mapping (issue #163)', () => {
         expect(formatLegendLabel('0', undefined, { '': 0, 'none': 0 })).toBe('none')
     })
 
+    test('keeps the number when its text belongs to another number', () => {
+        // A day saying "home" counts as 1: it never has the color of 2
+        const mapping = { Home: 1, home: 2 }
+        expect(formatLegendLabel('1', undefined, mapping)).toBe('Home')
+        expect(formatLegendLabel('2', undefined, mapping)).toBe('2')
+    })
+
     test('keeps the number when the property has no mapping', () => {
         expect(formatLegendLabel('2', undefined, null)).toBe('2')
         expect(formatLegendLabel('2', undefined, {})).toBe('2')
