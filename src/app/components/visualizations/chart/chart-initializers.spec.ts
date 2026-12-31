@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { Chart } from 'chart.js'
 import type { BasesPropertyId } from 'obsidian'
 import { initCartesianChart } from './chart-initializers'
 import { buildCartesianModel } from './cartesian-datasets.utils'
@@ -14,11 +13,11 @@ import {
 import {
     TimeGranularity,
     type AggregationMethod,
-    type CartesianTooltipContext,
     type ChartConfig,
     type ChartData,
     type VisualizationDataPoint
 } from '../../../types'
+import { chartJsStandIn, chartTooltipRows, installDomStandIns } from '../../../../test-stand-ins'
 
 const propertyId = 'note.rating' as BasesPropertyId
 const valueMapping = { '⭐': 1, '⭐⭐': 2, '⭐⭐⭐': 3 }
@@ -59,61 +58,28 @@ function byDay(points: VisualizationDataPoint[], method: AggregationMethod = 'av
     return aggregateForChart(points, propertyId, 'Rating', TimeGranularity.Daily, method)
 }
 
-/**
- * Tooltip rows of every dataset at every point, read from the callback the
- * chart is created with. The proxy keeps the options and creates nothing:
- * Chart.js itself needs a canvas.
- */
+/** Tooltip rows of a chart created for this data and this card config */
 function tooltipRows(chartData: ChartData, config: Partial<ChartConfig> = {}): string[][] {
     const chartConfig = { ...baseConfig, ...config }
-    const model = buildCartesianModel(chartData, chartConfig, undefined)
-    let created: unknown
-    const FakeChart = new Proxy(Chart, {
-        construct: (_target, args: unknown[]): object => {
-            created = args[1]
-            return {}
-        }
-    })
-    initCartesianChart(
-        FakeChart,
+    const chart = initCartesianChart(
+        chartJsStandIn.Chart,
         {} as CanvasRenderingContext2D,
         chartData,
         () => chartData,
-        model,
+        buildCartesianModel(chartData, chartConfig, undefined),
         chartConfig,
         () => undefined
     )
-    const { label } = (
-        created as {
-            options: {
-                plugins: {
-                    tooltip: {
-                        callbacks: { label: (context: CartesianTooltipContext) => string }
-                    }
-                }
-            }
-        }
-    ).options.plugins.tooltip.callbacks
-
-    return chartData.datasets.map((dataset, datasetIndex) =>
-        dataset.data.map((y, dataIndex) =>
-            label({ dataset: { label: dataset.label }, parsed: { y }, datasetIndex, dataIndex })
-        )
-    )
+    return chartTooltipRows(chart, chartData)
 }
 
 describe('cartesian tooltip: value mapping labels (issue #193)', () => {
-    // The chart options read the reduced-motion preference; Bun has no matchMedia
-    const original = Object.getOwnPropertyDescriptor(window, 'matchMedia')
+    let restoreDom = (): void => undefined
     beforeAll(() => {
-        Object.defineProperty(window, 'matchMedia', {
-            configurable: true,
-            value: () => ({ matches: false })
-        })
+        restoreDom = installDomStandIns()
     })
     afterAll(() => {
-        if (original) Object.defineProperty(window, 'matchMedia', original)
-        else Reflect.deleteProperty(window, 'matchMedia')
+        restoreDom()
     })
 
     test('a period with a single entry shows its text', () => {
