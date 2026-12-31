@@ -173,10 +173,24 @@ export function extractNumberWithMapping(
 }
 
 /**
- * Reverse of {@link extractNumberWithMapping}: the text a value mapping pairs
- * with a number, for display. Null when no entry maps to exactly that number.
- * The first entry wins when several map to it. A blank text is never a label:
- * the settings page stores `'' → 0` as soon as a mapping row is added.
+ * Reverse of {@link extractNumberWithMapping}: every text a value mapping pairs
+ * with exactly that number, in the order of the settings page. A blank text is
+ * never a label: that page stores `'' → 0` as soon as a mapping row is added.
+ *
+ * @example
+ * resolveValueLabels(4, { "weekend": 4, "home": 1, "vacation": 4 }) // returns ["weekend", "vacation"]
+ */
+export function resolveValueLabels(
+    value: number | null | undefined,
+    mapping: Record<string, number> | null | undefined
+): string[] {
+    if (value === null || value === undefined || !mapping) return []
+    return Object.keys(mapping).filter((key) => key.trim() !== '' && mapping[key] === value)
+}
+
+/**
+ * The text to show for one value: the first of {@link resolveValueLabels}, or
+ * null when no entry maps to the value.
  *
  * Only for a value that is one entry of the user: a combined value (average,
  * sum, running total) can land on a mapped number without being that text.
@@ -188,8 +202,7 @@ export function resolveValueLabel(
     value: number | null | undefined,
     mapping: Record<string, number> | null | undefined
 ): string | null {
-    if (value === null || value === undefined || !mapping) return null
-    return Object.keys(mapping).find((key) => key.trim() !== '' && mapping[key] === value) ?? null
+    return resolveValueLabels(value, mapping)[0] ?? null
 }
 
 /**

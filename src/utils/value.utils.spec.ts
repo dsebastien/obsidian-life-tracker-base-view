@@ -3,6 +3,7 @@ import {
     extractNumber,
     extractNumberWithMapping,
     resolveValueLabel,
+    resolveValueLabels,
     isBlankValue,
     extractBoolean,
     extractDate,
@@ -429,5 +430,24 @@ describe('resolveValueLabel', () => {
         expect(resolveValueLabel(0, { '': 0 })).toBeNull()
         expect(resolveValueLabel(0, { '   ': 0 })).toBeNull()
         expect(resolveValueLabel(0, { '': 0, 'bad': 0 })).toBe('bad')
+    })
+})
+
+describe('resolveValueLabels', () => {
+    test('returns every text mapped to the value, in the order of the mapping', () => {
+        expect(resolveValueLabels(4, { weekend: 4, home: 1, vacation: 4 })).toEqual([
+            'weekend',
+            'vacation'
+        ])
+    })
+
+    test('leaves blank texts out', () => {
+        expect(resolveValueLabels(0, { '': 0, ' ': 0, 'none': 0 })).toEqual(['none'])
+    })
+
+    test('returns nothing without a value, a mapping or a match', () => {
+        expect(resolveValueLabels(null, { home: 1 })).toEqual([])
+        expect(resolveValueLabels(1, null)).toEqual([])
+        expect(resolveValueLabels(2, { home: 1 })).toEqual([])
     })
 })

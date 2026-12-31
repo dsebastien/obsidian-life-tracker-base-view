@@ -16,3 +16,44 @@ describe('formatLegendLabel', () => {
         expect(formatLegendLabel(' ')).toBe(' ')
     })
 })
+
+describe('formatLegendLabel with a value mapping (issue #163)', () => {
+    const places = { 'home': 1, 'At the office': 2, 'sick': 3 }
+
+    test('shows the text of the number, exactly as it is in the settings', () => {
+        expect(formatLegendLabel('2', undefined, places)).toBe('At the office')
+    })
+
+    test('the text replaces the number in the value format', () => {
+        expect(formatLegendLabel('2', 'duration-mm-ss', places)).toBe('At the office')
+    })
+
+    test('shows every text of the number, in the order of the settings', () => {
+        const mapping = { weekend: 4, home: 1, vacation: 4, sick: 4 }
+        expect(formatLegendLabel('4', undefined, mapping)).toBe('weekend / vacation / sick')
+    })
+
+    test('keeps the number when no text maps to it', () => {
+        expect(formatLegendLabel('5', undefined, places)).toBe('5')
+        expect(formatLegendLabel('330', 'duration-mm-ss', places)).toBe('5:30')
+    })
+
+    test('a blank text is no text', () => {
+        // "Add value mapping" stores '' → 0 before the user types anything
+        expect(formatLegendLabel('0', undefined, { '': 0 })).toBe('0')
+        expect(formatLegendLabel('60', 'duration-mm-ss', { '  ': 60 })).toBe('1:00')
+        expect(formatLegendLabel('0', undefined, { '': 0, 'none': 0 })).toBe('none')
+    })
+
+    test('keeps the number when the property has no mapping', () => {
+        expect(formatLegendLabel('2', undefined, null)).toBe('2')
+        expect(formatLegendLabel('2', undefined, {})).toBe('2')
+    })
+
+    test('keeps a key that colors no day as it is: its color is not the one of the text', () => {
+        // Days are colored by the key '2', the only way the number 2 is written
+        expect(formatLegendLabel('2.0', undefined, places)).toBe('2.0')
+        expect(formatLegendLabel(' 2', undefined, places)).toBe(' 2')
+        expect(formatLegendLabel('home', undefined, places)).toBe('home')
+    })
+})
