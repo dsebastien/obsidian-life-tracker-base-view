@@ -2670,6 +2670,16 @@ export class LifeTrackerView extends BasesView implements FileProvider {
                 this.onDataUpdated()
                 break
 
+            case 'settings-reloaded':
+                // Any setting can differ. Updating the cards in place would put
+                // new numbers next to the old value mapping, and a tooltip
+                // would name a text the note does not have (issue #193)
+                this.applyHighContrastClass()
+                this.cacheService.clearAll()
+                this.forceFullRender = true
+                this.onDataUpdated()
+                break
+
             case 'full':
             default:
                 // Full refresh for unknown changes - clear cache to ensure fresh data.

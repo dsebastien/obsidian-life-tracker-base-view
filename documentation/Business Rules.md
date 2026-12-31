@@ -263,7 +263,7 @@ When the "Capture properties" command is invoked from a custom base view (Life T
 - Settings writes are serialized through a queue (`createSerialQueue`): editors call `updateSettings` on every keystroke, and two overlapping `saveData` calls can otherwise land out of order, persisting the _older_ snapshot — a corruption that only surfaces after a restart
 - Each queued write persists the settings as they are when it runs, not when it was queued, so the last write always reflects the newest state
 - A failed write rejects for its own caller but does not wedge the queue
-- An external change to `data.json` (Sync, git, hand edit) is reloaded via `onExternalSettingsChange` and views get a `full` refresh. The reload never saves: writing back would turn a reload into an overwrite
+- An external change to `data.json` (Sync, git, hand edit) is reloaded via `onExternalSettingsChange` and views get a `settings-reloaded` change: any setting can differ, so every open card is built again and high contrast is applied again. The reload never saves: writing back would turn a reload into an overwrite
 - An open settings tab is redrawn after such a reload (it is not a settings listener: it would redraw under the cursor on every keystroke)
 - A changed `data.json` that cannot be parsed (caught mid-write by a sync tool) or is missing keeps the current settings: resetting to defaults would let the next save wipe every property definition
 
@@ -284,11 +284,12 @@ When the "Capture properties" command is invoked from a custom base view (Life T
 
 ## Value Mapping Labels
 
-- Tooltips of heatmaps and of line, bar and area charts show the `valueMapping` text paired with a value (`⭐⭐` for 2) instead of the number and its emoji — issue #193. Only for a value that is exactly one entry of the user: a heatmap cell with `count === 1`, a chart point with exactly one note (`isSingleEntryPoint`). On the per-note axes that is every point
+- Tooltips of heatmaps and of line, bar and area charts show the `valueMapping` text paired with a value (`⭐⭐` for 2) instead of the number and its emoji — issue #193. Only for a value that is exactly one entry of the user: a heatmap cell with `count === 1`, a chart point with exactly one note (`isSingleEntryPoint`). On the per-note axes that is every point of the property's own series, unless the card plots a running total
 - A number the plugin computed is never labelled, even when it equals a mapped number: a period combining several notes (average or sum), a moving average, a running total (its first point included), the 0/1 presence of a list value (`ChartDataset.isPresence`). It shows as before, emoji included
 - The count is the number of notes in the period, so with "Show empty values" on, a note without a value next to a single entry also turns the label off
 - Several texts mapped to one number: the first one listed is shown. A blank text is never a label: the settings page stores `'' → 0` as soon as a mapping row is added
 - Known limit: text that matches no entry becomes 0 (see Range Charts), and data points keep only that 0. When an entry maps to 0, a single such note therefore reads as that entry's text
+- An open card keeps the mapping, emojis and polarity it was built with. An edit that changes which definition a card reads, or those fields (name, delete, reorder, mapping, emojis, polarity, Starter Kit import), therefore sends `property-definitions-changed`, never an untyped (`full`) change: the data would be new and the mapping old, and the tooltip would name a text the note does not have
 - Unchanged everywhere else: overlays (no single property definition), scatter, bubble, pie, doughnut, polar and radar tooltips, axis ticks, records and CSV
 
 ## Heatmap Aggregation

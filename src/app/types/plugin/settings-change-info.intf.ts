@@ -11,4 +11,8 @@ export type SettingsChangeInfo =
     | { type: 'high-contrast-changed' }
     // Capture targets and "Capture into": capture only, no view shows them
     | { type: 'capture-targets-changed' }
-    | { type: 'full' } // Generic change requiring full refresh
+    // `data.json` changed outside the app and was reloaded. Every setting can
+    // differ, those baked into the open cards included
+    | { type: 'settings-reloaded' }
+    // Any other change: views refresh their data, open cards keep their config
+    | { type: 'full' }

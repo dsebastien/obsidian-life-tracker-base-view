@@ -217,12 +217,17 @@ export class PropertyDefinitionSection {
             text.setPlaceholder('Property name (frontmatter key)')
                 .setValue(definition.name)
                 .onChange(async (value) => {
-                    await this.plugin.updateSettings((draft) => {
-                        const d = draft.propertyDefinitions.find((d) => d.id === definition.id)
-                        if (d) {
-                            d.name = value
-                        }
-                    })
+                    // The name decides which cards take their value mapping,
+                    // emojis and polarity from this definition
+                    await this.plugin.updateSettings(
+                        (draft) => {
+                            const d = draft.propertyDefinitions.find((d) => d.id === definition.id)
+                            if (d) {
+                                d.name = value
+                            }
+                        },
+                        { type: 'property-definitions-changed' }
+                    )
                 })
             text.inputEl.classList.add('lt-property-name-input')
         })
@@ -1231,9 +1236,12 @@ export class PropertyDefinitionSection {
     }
 
     private async deletePropertyDefinition(id: string): Promise<void> {
-        await this.plugin.updateSettings((draft) => {
-            draft.propertyDefinitions = draft.propertyDefinitions.filter((d) => d.id !== id)
-        })
+        await this.plugin.updateSettings(
+            (draft) => {
+                draft.propertyDefinitions = draft.propertyDefinitions.filter((d) => d.id !== id)
+            },
+            { type: 'property-definitions-changed' }
+        )
     }
 
     /**

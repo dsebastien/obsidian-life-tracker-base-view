@@ -1426,6 +1426,12 @@ export class GridView extends BasesView implements FileProvider {
             case 'capture-targets-changed':
                 break
 
+            case 'settings-reloaded':
+                // Any setting can differ: definitions and high contrast both
+                this.applyHighContrastClass()
+                this.onDataUpdated()
+                break
+
             case 'high-contrast-changed':
                 // CSS-only for the grid: no data or column change (issue #137)
                 this.applyHighContrastClass()
