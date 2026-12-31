@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test'
+import type { BasesPropertyId } from 'obsidian'
 import { formatHeatmapTooltip } from './tooltip'
-import { TimeGranularity } from '../../types'
+import { TimeGranularity, type AggregationMethod, type VisualizationDataPoint } from '../../types'
+import { sharedAggregationService } from '../../services/data-aggregation.service'
 
 const mapping = { '⭐': 1, '⭐⭐': 2, '⭐⭐⭐': 3 }
 const date = new Date(2026, 10, 25)
@@ -44,5 +46,63 @@ describe('formatHeatmapTooltip value label', () => {
             { '': 0 }
         )
         expect(t.value).toBe('Rating: 0.00')
+    })
+})
+
+describe('formatHeatmapTooltip on days combining several notes', () => {
+    /** Tooltip value of the one day holding these entries (null: a blank note) */
+    function dayTooltip(
+        values: (number | null)[],
+        method: AggregationMethod = 'average',
+        emojis: Record<string, string> | null = null
+    ): string {
+        const points = values.map((numericValue, i): VisualizationDataPoint => ({
+            filePath: `note-${i}.md`,
+            dateAnchor: {
+                date,
+                source: { type: 'filename', pattern: 'YYYY-MM-DD' },
+                confidence: 'high'
+            },
+            numericValue,
+            booleanValue: null,
+            displayLabel: null,
+            listValues: []
+        }))
+        const { cells } = sharedAggregationService.aggregateForHeatmap(
+            points,
+            'note.rating' as BasesPropertyId,
+            'Rating',
+            TimeGranularity.Daily,
+            method
+        )
+        expect(cells).toHaveLength(1)
+        const cell = cells[0]!
+        return formatHeatmapTooltip(
+            cell.date,
+            cell.value,
+            cell.count,
+            'Rating',
+            TimeGranularity.Daily,
+            emojis,
+            undefined,
+            mapping
+        ).value
+    }
+
+    it('labels a day with a single entry, whatever the aggregation', () => {
+        expect(dayTooltip([2])).toBe('Rating: ⭐⭐')
+        expect(dayTooltip([2], 'sum')).toBe('Rating: ⭐⭐')
+    })
+    it('never labels an average that lands on a mapped number', () => {
+        expect(dayTooltip([1, 3])).toBe('Rating: 2.00')
+    })
+    it('never labels a sum that lands on a mapped number', () => {
+        expect(dayTooltip([1, 1], 'sum')).toBe('Rating: 2.00')
+    })
+    it('never labels a day that also holds a note without a value', () => {
+        expect(dayTooltip([2, null])).toBe('Rating: 2.00')
+    })
+    it('keeps the emoji of a combined value', () => {
+        expect(dayTooltip([1, 3], 'average', { '2': '😐' })).toBe('Rating: 😐 2.00')
     })
 })

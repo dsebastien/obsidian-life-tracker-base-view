@@ -110,14 +110,18 @@ export function formatHeatmapTooltip(
     valueEmojis?: EmojiMapping | null,
     /** The card's value format (3.4.0); absent reads as numbers */
     valueFormat?: ValueFormat,
-    /** Text → number map: a value that matches an entry shows its text label */
+    /** Text → number map: a cell holding a single entry shows its text (#193) */
     valueMapping?: ValueMapping | null
 ): { title: string; value: string; subtitle: string } {
     const dateStr = formatDateByGranularity(date, granularity)
 
+    // The average or sum of several entries can land on a mapped number
+    // without being that text: only a single entry is labelled
+    const label = count === 1 ? resolveValueLabel(value, valueMapping) : null
+
     const valueStr =
         value !== null
-            ? (resolveValueLabel(value, valueMapping) ??
+            ? (label ??
               formatValueWithEmoji(
                   value,
                   valueEmojis,
