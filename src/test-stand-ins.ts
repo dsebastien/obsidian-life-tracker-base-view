@@ -33,6 +33,36 @@ export function anyElement(known: Record<string, unknown> = {}): HTMLElement {
     return node as HTMLElement
 }
 
+/** A node that code under test created in a {@link recordingElement} */
+export interface CreatedNode {
+    cls: string
+    text: string
+    children: CreatedNode[]
+}
+
+/** A DOM node that keeps what is created in it, for tests that look at the result */
+export function recordingElement(created: CreatedNode[]): HTMLElement {
+    const create = (options: { cls?: string; text?: string } = {}): HTMLElement => {
+        const node = { cls: options.cls ?? '', text: options.text ?? '', children: [] }
+        created.push(node)
+        return recordingElement(node.children)
+    }
+    return anyElement({
+        createDiv: create,
+        createSpan: create,
+        empty: () => created.splice(0)
+    })
+}
+
+/** The label of every swatch in the legend of a heatmap with its own colors */
+export function heatmapLegendLabels(created: CreatedNode[]): string[] {
+    return created.flatMap((node) =>
+        node.cls.includes('lt-heatmap-legend--discrete')
+            ? node.children.map((item) => item.children.map(({ text }) => text).join(''))
+            : heatmapLegendLabels(node.children)
+    )
+}
+
 /** Gives Bun the browser globals the views and cards read; returns the undo */
 export function installDomStandIns(): () => void {
     const globals: Record<string, unknown> = {

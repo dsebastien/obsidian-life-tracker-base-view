@@ -10,6 +10,7 @@ import type {
     VisualizationDateRange
 } from '../../../types'
 import { sharedAggregationService } from '../../../services/data-aggregation.service'
+import { formatLegendLabel } from './heatmap-legend.utils'
 import { Tooltip, formatHeatmapTooltip } from '../../ui/tooltip'
 import {
     DEFAULT_CELL_RADIUS_PX,
@@ -1130,13 +1131,8 @@ export class HeatmapVisualization extends BaseVisualization {
                 const item = legend.createDiv({ cls: 'lt-heatmap-legend-item' })
                 const box = item.createDiv({ cls: 'lt-heatmap-cell' })
                 setCssProps(box, { width: cellSize, height: cellSize, backgroundColor: color })
-                // Mapping keys are stringified values: show numeric ones in the
-                // card's value format, like the tooltip does
-                const numeric = value.trim() === '' ? Number.NaN : Number(value)
                 item.createSpan({
-                    text: Number.isFinite(numeric)
-                        ? formatValue(numeric, this.heatmapConfig.valueFormat, () => value)
-                        : value
+                    text: formatLegendLabel(value, this.heatmapConfig.valueFormat)
                 })
             }
             return
