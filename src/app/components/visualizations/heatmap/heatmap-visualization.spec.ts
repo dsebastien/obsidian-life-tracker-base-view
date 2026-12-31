@@ -11,7 +11,14 @@ import {
     type PropertyDefinition,
     type VisualizationDataPoint
 } from '../../../types'
-import { anyElement, heatmapCell, installDomStandIns } from '../../../../test-stand-ins'
+import {
+    anyElement,
+    heatmapCell,
+    heatmapLegendLabels,
+    installDomStandIns,
+    recordingElement,
+    type CreatedNode
+} from '../../../../test-stand-ins'
 
 const propertyId = 'note.rating' as BasesPropertyId
 
@@ -157,5 +164,27 @@ describe('heatmap cell tooltip', () => {
 
     test('without a mapping, the value format of the card applies', () => {
         expect(dayTooltip([330], {}, 'duration-mm-ss')).toBe('Rating: 5:30')
+    })
+})
+
+describe('heatmap legend', () => {
+    /** The labels of the legend of a card with these colors */
+    function legend(
+        mapping: Record<string, string>,
+        settings: Partial<PropertyDefinition>,
+        valueFormat?: HeatmapConfig['valueFormat']
+    ): string[] {
+        const created: CreatedNode[] = []
+        const colorScheme = { kind: 'discrete' as const, empty: '#ffffff', mapping }
+        createCard(settings, { colorScheme, valueFormat }, recordingElement(created)).render(
+            notesOfTheDay(1)
+        )
+        return heatmapLegendLabels(created)
+    }
+
+    test('without a value mapping, a color is named by its number in the value format', () => {
+        const mapping = { '330': '#0072b2', 'abc': '#e69f00' }
+        expect(legend(mapping, {})).toEqual(['330', 'abc'])
+        expect(legend(mapping, {}, 'duration-mm-ss')).toEqual(['5:30', 'abc'])
     })
 })
