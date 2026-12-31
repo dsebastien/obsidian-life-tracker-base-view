@@ -3,7 +3,7 @@ import { Setting, type App } from 'obsidian'
 import { PropertyDefinitionSection } from './property-definition-section'
 import { LifeTrackerPlugin } from '../plugin'
 import { createDefaultPropertyDefinition, type SettingsChangeInfo } from '../types'
-import { anyElement } from '../../test-stand-ins'
+import { anyElement, installDomStandIns } from '../../test-stand-ins'
 
 /** What the user can do on the drawn rows, by placeholder or tooltip */
 const handlers = new Map<string, (value?: string) => Promise<void>>()
@@ -47,10 +47,13 @@ for (const name of ['setName', 'setDesc', 'addButton', 'addDropdown', 'addToggle
 }
 
 describe('edits of a property definition say so to the views (issue #193)', () => {
+    let restoreDom = (): void => undefined
     beforeAll(() => {
+        restoreDom = installDomStandIns()
         Object.assign(Setting.prototype, rowMembers)
     })
     afterAll(() => {
+        restoreDom()
         for (const name of Object.keys(rowMembers)) Reflect.deleteProperty(Setting.prototype, name)
     })
 
@@ -94,5 +97,19 @@ describe('edits of a property definition say so to the views (issue #193)', () =
 
         expect(plugin.settings.propertyDefinitions).toEqual([])
         expect(changes).toEqual([{ type: 'property-definitions-changed' }])
+    })
+
+    test('changing the text, then the number, of a value mapping, then removing it', async () => {
+        const mapping = (): unknown => plugin.settings.propertyDefinitions[0]!.valueMapping
+
+        await handlers.get('Text value (e.g., ⭐⭐⭐)')!('awful')
+        expect(mapping()).toEqual({ awful: 1 })
+        await handlers.get('Number')!('2')
+        expect(mapping()).toEqual({ awful: 2 })
+        await handlers.get('Remove mapping')!()
+        expect(mapping()).toBeNull()
+
+        const change: SettingsChangeInfo = { type: 'property-definitions-changed' }
+        expect(changes).toEqual([change, change, change])
     })
 })

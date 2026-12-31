@@ -40,8 +40,14 @@ export interface CreatedNode {
     children: CreatedNode[]
 }
 
-/** A DOM node that keeps what is created in it, for tests that look at the result */
-export function recordingElement(created: CreatedNode[]): HTMLElement {
+/**
+ * A DOM node that keeps what is created in it, for tests that look at the
+ * result. `known` is as in {@link anyElement}.
+ */
+export function recordingElement(
+    created: CreatedNode[],
+    known: Record<string, unknown> = {}
+): HTMLElement {
     const create = (options: { cls?: string; text?: string } = {}): HTMLElement => {
         const node = { cls: options.cls ?? '', text: options.text ?? '', children: [] }
         created.push(node)
@@ -50,7 +56,8 @@ export function recordingElement(created: CreatedNode[]): HTMLElement {
     return anyElement({
         createDiv: create,
         createSpan: create,
-        empty: () => created.splice(0)
+        empty: () => created.splice(0),
+        ...known
     })
 }
 
