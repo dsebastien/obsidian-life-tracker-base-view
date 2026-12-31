@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import type { BasesPropertyId, QueryController } from 'obsidian'
 import { LifeTrackerView } from './life-tracker-view'
 import { COLUMN_CONFIGS_KEY, OVERLAY_CONFIGS_KEY } from './column-config.service'
@@ -9,6 +9,7 @@ import { HeatmapVisualization } from '../components/visualizations/heatmap/heatm
 import {
     VisualizationType,
     createDefaultPropertyDefinition,
+    type PluginSettings,
     type PropertyDefinition,
     type ValueMapping
 } from '../types'
@@ -39,15 +40,16 @@ function ratingDefinition(valueMapping: ValueMapping | null): PropertyDefinition
     }
 }
 
-/** A plugin whose `data.json` holds `disk.definitions` */
+/** A plugin whose `data.json` holds these definitions, and `disk.other` settings */
 async function createPlugin(definitions: PropertyDefinition[]) {
-    const disk = { definitions, highContrast: false }
+    const disk = { definitions, highContrast: false, other: {} as Partial<PluginSettings> }
     const plugin = new LifeTrackerPlugin({} as never, {} as never)
     plugin.loadData = () =>
         Promise.resolve(
             structuredClone({
                 propertyDefinitions: disk.definitions,
-                highContrast: disk.highContrast
+                highContrast: disk.highContrast,
+                ...disk.other
             })
         )
     plugin.saveData = () => Promise.resolve()
@@ -237,5 +239,172 @@ describe('an open base follows its property definitions (issue #193)', () => {
         const after = [...view['visualizations'].values()]
         expect(after).toHaveLength(2)
         after.forEach((card, i) => expect(card).toBe(cards[i]!))
+    })
+
+    describe('data.json changed outside the app', () => {
+        type Disk = Awaited<ReturnType<typeof createPlugin>>['disk']
+        const mapping = { bad: 1, awful: 1, great: 3 }
+        const other = { ...ratingDefinition({ low: 1 }), id: 'other-id', name: 'other' }
+        const presetFor = (propertyNamePattern: string) => ({
+            id: 'preset',
+            propertyNamePattern,
+            visualizationType: VisualizationType.BarChart
+        })
+
+        /** Whether the cards of an open base are still the same after this change */
+        async function keepsCards(change: (disk: Disk) => void, withOverlay = false) {
+            const { plugin, disk } = await createPlugin([ratingDefinition(mapping)])
+            const { view } = openBase(plugin, ['bad', 'great'], { withOverlay })
+            const cards = [...view['visualizations'].values()]
+            const maximize = view['maximizeService']
+            maximize['maximizedVisualizationId'] = 'heatmap'
+
+            change(disk)
+            await plugin.onExternalSettingsChange()
+
+            const after = [...view['visualizations'].values()]
+            const isSame = after.length === cards.length && after.every((c, i) => c === cards[i])
+            expect(maximize.isMaximized('heatmap')).toBe(isSame)
+            view.onunload()
+            return isSame
+        }
+
+        // Week start and date patterns are module state: back to the defaults
+        afterEach(async () => {
+            await createPlugin([])
+        })
+
+        test.each<[string, (disk: Disk) => void]>([
+            ['nothing', () => undefined],
+            [
+                'a setting of the capture',
+                (disk) => {
+                    disk.other = { showConfettiOnCapture: false, createMissingNotes: true }
+                }
+            ],
+            [
+                'where a shown property is captured',
+                (disk) => {
+                    disk.definitions = [{ ...ratingDefinition(mapping), captureTargetId: 't1' }]
+                }
+            ],
+            [
+                'a property that the base does not show',
+                (disk) => {
+                    disk.definitions = [other, ratingDefinition(mapping)]
+                }
+            ],
+            [
+                'a preset that a card with its own settings does not use',
+                (disk) => {
+                    disk.other = { visualizationPresets: [presetFor('rating')] }
+                }
+            ]
+        ])('keeps the open cards when it changes %s', async (_name, change) => {
+            expect(await keepsCards(change)).toBe(true)
+        })
+
+        test.each<[string, (disk: Disk) => void]>([
+            [
+                'the numbers of a mapping',
+                (disk) => {
+                    disk.definitions = [ratingDefinition({ ...mapping, great: 2 })]
+                }
+            ],
+            [
+                'the order of two texts with one number',
+                (disk) => {
+                    disk.definitions = [ratingDefinition({ awful: 1, bad: 1, great: 3 })]
+                }
+            ],
+            [
+                'the emojis',
+                (disk) => {
+                    disk.definitions = [
+                        { ...ratingDefinition(mapping), valueEmojis: { '2': '😐' } }
+                    ]
+                }
+            ],
+            [
+                'what a high value means',
+                (disk) => {
+                    disk.definitions = [
+                        { ...ratingDefinition(mapping), polarity: 'lower-is-better' }
+                    ]
+                }
+            ],
+            [
+                'the high contrast',
+                (disk) => {
+                    disk.highContrast = true
+                }
+            ],
+            [
+                'the first day of the week',
+                (disk) => {
+                    disk.other = { weekStartsOn: 0 }
+                }
+            ],
+            [
+                'the date patterns',
+                (disk) => {
+                    disk.other = { filenameDatePatterns: [{ id: 'p', pattern: 'Day {{date}}' }] }
+                }
+            ]
+        ])('builds the cards again when it changes %s', async (_name, change) => {
+            expect(await keepsCards(change)).toBe(false)
+        })
+
+        test('builds the cards again for a property that an overlay shows', async () => {
+            const addOther = (disk: Disk): void => {
+                disk.definitions = [ratingDefinition(mapping), other]
+            }
+            expect(await keepsCards(addOther, true)).toBe(false)
+        })
+
+        test('builds the cards again for a preset that a property without a card gets', async () => {
+            const addPreset = (disk: Disk): void => {
+                disk.other = { visualizationPresets: [presetFor('other')] }
+            }
+            expect(await keepsCards(addPreset, true)).toBe(false)
+        })
+
+        test('keeps the cards when a second file brings nothing new', async () => {
+            const { plugin, disk } = await createPlugin([ratingDefinition(mapping)])
+            const { view } = openBase(plugin, ['bad', 'great'])
+            disk.definitions = [ratingDefinition({ ...mapping, great: 2 })]
+            await plugin.onExternalSettingsChange()
+            const card = view['visualizations'].get('heatmap')
+
+            await plugin.onExternalSettingsChange()
+
+            expect(view['visualizations'].get('heatmap')).toBe(card)
+        })
+
+        test('waits for the first data when the base has not been drawn yet', async () => {
+            const { plugin } = await createPlugin([ratingDefinition(mapping)])
+            const view = new OpenView(
+                {} as QueryController,
+                anyElement({ createDiv: () => anyElement() }),
+                plugin
+            )
+            const update = spyOn(view, 'onDataUpdated').mockImplementation(() => undefined)
+
+            await plugin.onExternalSettingsChange()
+
+            expect(update).toHaveBeenCalledTimes(1)
+        })
+
+        test('a new animation duration reaches the open cards', async () => {
+            const { plugin, disk } = await createPlugin([ratingDefinition(mapping)])
+            const { view } = openBase(plugin, ['bad', 'great'])
+            const card = view['visualizations'].get('heatmap')
+
+            disk.other = { animationDuration: 1234 }
+            await plugin.onExternalSettingsChange()
+
+            expect(view['visualizations'].get('heatmap')).toBe(card)
+            expect(card?.visualization['animationDuration']).toBe(1234)
+        })
     })
 })

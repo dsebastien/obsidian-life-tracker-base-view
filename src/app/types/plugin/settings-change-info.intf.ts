@@ -8,7 +8,7 @@ export type SettingsChangeInfo =
     | { type: 'animation-duration-changed' }
     | { type: 'property-definitions-changed' }
     // `data.json` changed outside the app and was reloaded. Every setting can
-    // differ, those baked into the open cards included
+    // differ, those baked into the open cards included, or none
     | { type: 'settings-reloaded' }
     | { type: 'confetti-setting-changed' }
     | { type: 'high-contrast-changed' }
