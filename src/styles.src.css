@@ -1355,8 +1355,13 @@
         @apply flex-wrap gap-x-2 gap-y-1;
     }
 
+    /* The label can be long: it is a text of the user (issue #163) */
     .lt-heatmap-legend-item {
-        @apply flex items-center gap-1;
+        @apply flex items-center gap-1 wrap-anywhere;
+    }
+
+    .lt-heatmap-legend-item > .lt-heatmap-cell {
+        @apply shrink-0;
     }
 
     /* Stats rows below visualizations: heatmap streaks and chart trend */
