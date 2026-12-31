@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test'
-import type { BasesPropertyId } from 'obsidian'
 import { formatHeatmapTooltip } from './tooltip'
 import { TimeGranularity, type AggregationMethod, type VisualizationDataPoint } from '../../types'
 import { sharedAggregationService } from '../../services/data-aggregation.service'
@@ -70,7 +69,7 @@ describe('formatHeatmapTooltip on days combining several notes', () => {
         }))
         const { cells } = sharedAggregationService.aggregateForHeatmap(
             points,
-            'note.rating' as BasesPropertyId,
+            'note.rating',
             'Rating',
             TimeGranularity.Daily,
             method
