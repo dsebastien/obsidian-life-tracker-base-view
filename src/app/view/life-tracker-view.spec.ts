@@ -286,7 +286,7 @@ describe('an open base follows its property definitions (issue #193)', () => {
 
             // The cells were redrawn in place, on the same card
             expect((await tooltips())['heatmap']).toEqual(['Rating: office'])
-            expect(view['visualizations'].get('heatmap')).toBe(card!)
+            expect(view['visualizations'].get('heatmap')).toBe(card)
             expect(legend()).toEqual(['home', 'office'])
         })
     })
