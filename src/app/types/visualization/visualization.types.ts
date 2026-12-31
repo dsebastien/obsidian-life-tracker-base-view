@@ -163,6 +163,11 @@ export interface ChartDataset {
     /** Marks the synthetic moving-average dataset (dashed styling, issue #101) */
     isMovingAverage?: boolean
     /**
+     * Marks a list value's 0/1 presence per period: counted by the plugin, not
+     * a value of the user (issue #193)
+     */
+    isPresence?: boolean
+    /**
      * Checkbox values (an overlay series of a boolean property): never
      * outlier-fitted, even once averaged per period
      */

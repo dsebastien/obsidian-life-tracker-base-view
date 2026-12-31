@@ -1,3 +1,5 @@
+import type { ChartDataset } from '../../../types'
+
 /**
  * Tooltip value formatting helpers shared by the chart initializers.
  */
@@ -21,6 +23,24 @@ export function formatMetricValue(value: number, integersOnly: boolean): string 
     return value.toLocaleString(undefined, {
         maximumFractionDigits: integersOnly ? 0 : 2
     })
+}
+
+/**
+ * Whether a chart point is exactly one entry of the user, so its value can
+ * read as the text a value mapping pairs with it (issue #193).
+ *
+ * Any other point holds a number the plugin computed, which can land on a
+ * mapped number without being that text: a period combining several notes, a
+ * moving average, a running total, or the 0/1 presence of a list value.
+ */
+export function isSingleEntryPoint(
+    dataset: ChartDataset | undefined,
+    index: number,
+    /** The card's option: a running total keeps the notes of each period */
+    runningTotal: boolean | undefined
+): boolean {
+    if (!dataset || runningTotal || dataset.isMovingAverage || dataset.isPresence) return false
+    return dataset.filePaths[index]?.length === 1
 }
 
 /** One trailing parenthesized suffix, e.g. ` (Running Session)` */

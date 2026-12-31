@@ -31,7 +31,12 @@ import type { Chart as ChartJsChart, Plugin, ScaleOptions } from 'chart.js'
 import type { AnnotationOptions } from 'chartjs-plugin-annotation'
 import { referenceLineEndValue, type ReferenceLineSpec } from './reference-lines.utils'
 import { format } from 'date-fns'
-import { areAllValuesIntegers, formatMetricValue, stripNoteTypeSuffix } from './chart-format.utils'
+import {
+    areAllValuesIntegers,
+    formatMetricValue,
+    isSingleEntryPoint,
+    stripNoteTypeSuffix
+} from './chart-format.utils'
 import { formatHoursAsTime } from '../../../services/range-aggregation.utils'
 import { isGapSegment } from '../../../services/series-gaps.utils'
 import {
@@ -610,16 +615,21 @@ export function initCartesianChart(
                             // Return empty string for null/undefined values (not "null")
                             if (plotted === null || plotted === undefined) return ''
                             // A value drawn at the axis edge reads as itself (3.4.0)
-                            const real =
-                                getChartData()?.datasets[context.datasetIndex]?.data[
-                                    context.dataIndex
-                                ] ?? null
+                            const source = getChartData()?.datasets[context.datasetIndex]
+                            const real = source?.data[context.dataIndex] ?? null
                             const value = real ?? plotted
                             const outside = real !== null && real !== plotted
-                            // The mapped text when the value is one (e.g. "⭐⭐"),
-                            // else the number with its emoji summary (#22)
+                            // The mapped text (e.g. "⭐⭐") when the point is one
+                            // entry (#193), else the number with its emoji (#22)
+                            const mappedText = isSingleEntryPoint(
+                                source,
+                                context.dataIndex,
+                                chartConfig.runningTotal
+                            )
+                                ? resolveValueLabel(value, chartConfig.valueMapping)
+                                : null
                             const shown =
-                                resolveValueLabel(value, chartConfig.valueMapping) ??
+                                mappedText ??
                                 formatValueWithEmoji(
                                     value,
                                     chartConfig.valueEmojis,

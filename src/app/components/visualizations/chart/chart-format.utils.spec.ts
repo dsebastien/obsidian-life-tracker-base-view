@@ -1,7 +1,9 @@
 import { test, expect, describe } from 'bun:test'
+import type { ChartDataset } from '../../../types'
 import {
     areAllValuesIntegers,
     formatMetricValue,
+    isSingleEntryPoint,
     missingDateAriaLabel,
     missingDateText,
     stripNoteTypeSuffix,
@@ -38,6 +40,38 @@ describe('formatMetricValue', () => {
 
     test('rounds to at most two fraction digits', () => {
         expect(formatMetricValue(3.14159, false)).toBe('3.14')
+    })
+})
+
+describe('isSingleEntryPoint (issue #193)', () => {
+    const series: ChartDataset = {
+        label: 'Rating',
+        data: [2, 2, null],
+        filePaths: [['a.md'], ['b.md', 'c.md'], []]
+    }
+
+    test('true for a point backed by exactly one note', () => {
+        expect(isSingleEntryPoint(series, 0, undefined)).toBe(true)
+        expect(isSingleEntryPoint(series, 0, false)).toBe(true)
+    })
+
+    test('false for a period combining several notes, or holding none', () => {
+        expect(isSingleEntryPoint(series, 1, false)).toBe(false)
+        expect(isSingleEntryPoint(series, 2, false)).toBe(false)
+    })
+
+    test('false on a running total, which keeps the notes of its source', () => {
+        expect(isSingleEntryPoint(series, 0, true)).toBe(false)
+    })
+
+    test('false for a moving average and for list presence', () => {
+        expect(isSingleEntryPoint({ ...series, isMovingAverage: true }, 0, false)).toBe(false)
+        expect(isSingleEntryPoint({ ...series, isPresence: true }, 0, false)).toBe(false)
+    })
+
+    test('false for a dataset or point the data does not have', () => {
+        expect(isSingleEntryPoint(undefined, 0, false)).toBe(false)
+        expect(isSingleEntryPoint(series, 9, false)).toBe(false)
     })
 })
 

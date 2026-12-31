@@ -451,7 +451,8 @@ export function aggregateListForChart(
             label: displayLabel,
             data,
             filePaths,
-            propertyId
+            propertyId,
+            isPresence: true
         })
     }
 
