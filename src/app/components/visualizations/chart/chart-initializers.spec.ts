@@ -104,6 +104,17 @@ describe('cartesian tooltip: value mapping labels (issue #193)', () => {
         ])
     })
 
+    test('a value the mapping does not list stays a number, on every axis', () => {
+        const points = [note(1, 0), { ...note(2, 0), isUnmapped: true }]
+        const config = { valueMapping: { none: 0, home: 1 } }
+        const expected = [['Rating: none', 'Rating: 0']]
+        expect(tooltipRows(byDay(points), config)).toEqual(expected)
+        const perNote = aggregateForDatePerNoteChart(points, propertyId, 'Rating')
+        expect(tooltipRows(perNote, { ...config, xAxisSource: 'date-per-note' })).toEqual(expected)
+        const byName = aggregateForNoteChart(points, propertyId, 'Rating')
+        expect(tooltipRows(byName, { ...config, xAxisSource: 'note-name' })).toEqual(expected)
+    })
+
     test('a period that also holds a note without a value stays a number', () => {
         expect(tooltipRows(byDay([note(1, 2), note(1, null)]))).toEqual([['Rating: 2']])
     })

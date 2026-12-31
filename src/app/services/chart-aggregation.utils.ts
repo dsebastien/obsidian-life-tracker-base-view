@@ -151,6 +151,13 @@ export function computeTrend(values: (number | null)[]): TrendInfo | null {
 }
 
 /**
+ * The `unmapped` flags of a dataset, left out when no point needs one
+ */
+function unmappedFlags(flags: boolean[]): Pick<ChartDataset, 'unmapped'> {
+    return flags.some(Boolean) ? { unmapped: flags } : {}
+}
+
+/**
  * Aggregate data for chart visualization (line, bar, area).
  */
 export function aggregateForChart(
@@ -168,7 +175,10 @@ export function aggregateForChart(
     }
 
     // Group by time unit
-    const grouped = new Map<string, { date: Date; values: number[]; filePaths: string[] }>()
+    const grouped = new Map<
+        string,
+        { date: Date; values: number[]; filePaths: string[]; isUnmapped: boolean }
+    >()
 
     for (const point of validPoints) {
         const date = point.dateAnchor!.date
@@ -176,7 +186,7 @@ export function aggregateForChart(
         const normDate = normalizeDate(date, granularity)
 
         if (!grouped.has(key)) {
-            grouped.set(key, { date: normDate, values: [], filePaths: [] })
+            grouped.set(key, { date: normDate, values: [], filePaths: [], isUnmapped: false })
         }
 
         const group = grouped.get(key)!
@@ -186,6 +196,7 @@ export function aggregateForChart(
             group.values.push(point.numericValue)
         }
         group.filePaths.push(point.filePath)
+        if (point.isUnmapped) group.isUnmapped = true
     }
 
     // Sort by date and build result arrays. Periods that exist but have no
@@ -205,7 +216,8 @@ export function aggregateForChart(
     const dataset: ChartDataset = {
         label: displayName,
         data,
-        filePaths
+        filePaths,
+        ...unmappedFlags(sortedGroups.map((g) => g.isUnmapped))
     }
 
     return {
@@ -253,7 +265,14 @@ export function aggregateForNoteChart(
         propertyId,
         displayName,
         labels,
-        datasets: [{ label: displayName, data, filePaths }]
+        datasets: [
+            {
+                label: displayName,
+                data,
+                filePaths,
+                ...unmappedFlags(dataPoints.map((p) => p.isUnmapped === true))
+            }
+        ]
     }
 }
 
@@ -335,7 +354,8 @@ export function aggregateForDatePerNoteChart(
             {
                 label: displayName,
                 data: plotted.map(({ point }) => point.numericValue),
-                filePaths: plotted.map(({ point }) => [point.filePath])
+                filePaths: plotted.map(({ point }) => [point.filePath]),
+                ...unmappedFlags(plotted.map(({ point }) => point.isUnmapped === true))
             }
         ]
     }

@@ -146,6 +146,15 @@ describe('an open base follows its property definitions (issue #193)', () => {
         expect(await tooltips()).toEqual(expected)
     })
 
+    test('a note the mapping does not list shows its number, not the text of 0', async () => {
+        const { plugin } = await createPlugin([ratingDefinition({ none: 0, home: 1 })])
+        const { tooltips } = openBase(plugin, ['none', 'sick', 'home'])
+        expect(await tooltips()).toEqual({
+            line: ['Rating: none', 'Rating: 0', 'Rating: home'],
+            heatmap: ['Rating: none', 'Rating: 0.00', 'Rating: home']
+        })
+    })
+
     test('a deleted definition takes its texts along', async () => {
         const { plugin } = await createPlugin([
             ratingDefinition({ '1 (best)': 3, '2': 2, '3 (worst)': 1 })

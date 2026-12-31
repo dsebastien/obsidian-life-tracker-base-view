@@ -69,6 +69,12 @@ describe('isSingleEntryPoint (issue #193)', () => {
         expect(isSingleEntryPoint({ ...series, isPresence: true }, 0, false)).toBe(false)
     })
 
+    test('false for a value the mapping does not list', () => {
+        const unmapped = [true, false, false]
+        expect(isSingleEntryPoint({ ...series, unmapped }, 0, false)).toBe(false)
+        expect(isSingleEntryPoint({ ...series, unmapped: [false] }, 0, false)).toBe(true)
+    })
+
     test('false for a dataset or point the data does not have', () => {
         expect(isSingleEntryPoint(undefined, 0, false)).toBe(false)
         expect(isSingleEntryPoint(series, 9, false)).toBe(false)

@@ -34,6 +34,11 @@ export interface VisualizationDataPoint {
     displayLabel: string | null
     /** Extracted list/tag values for tag cloud visualization (empty array if not a list) */
     listValues: string[]
+    /**
+     * The value is not in the property's value mapping, so `numericValue` is a
+     * 0 the plugin counts for it, not a value of the user (issue #193)
+     */
+    isUnmapped?: boolean
 }
 
 /**
@@ -101,6 +106,8 @@ export interface HeatmapCell {
     value: number | null
     count: number
     filePaths: string[]
+    /** Holds a value the value mapping does not list, counted as 0 (issue #193) */
+    isUnmapped?: boolean
 }
 
 /**
@@ -167,6 +174,11 @@ export interface ChartDataset {
      * a value of the user (issue #193)
      */
     isPresence?: boolean
+    /**
+     * Per point, whether it holds a value the value mapping does not list,
+     * counted as 0 (issue #193). Absent: none does
+     */
+    unmapped?: boolean[]
     /**
      * Checkbox values (an overlay series of a boolean property): never
      * outlier-fitted, even once averaged per period

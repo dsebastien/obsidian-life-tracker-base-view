@@ -5,6 +5,7 @@ import { getVisualizationConfig } from '../../../view/visualization-config.helpe
 import {
     VisualizationType,
     createDefaultPropertyDefinition,
+    type ColumnVisualizationConfig,
     type HeatmapConfig,
     type PropertyDefinition,
     type VisualizationDataPoint
@@ -29,41 +30,50 @@ function notesOfTheDay(...ratings: number[]): VisualizationDataPoint[] {
     }))
 }
 
-describe('heatmap cell tooltip', () => {
-    let restoreDom = (): void => undefined
-    beforeAll(() => {
-        restoreDom = installDomStandIns()
-    })
-    afterAll(() => {
-        restoreDom()
-    })
+/** The real card, configured by this property definition and these card settings */
+function createCard(
+    settings: Partial<PropertyDefinition>,
+    cardConfig: Partial<ColumnVisualizationConfig> = {},
+    containerEl = anyElement()
+): HeatmapVisualization {
+    const config = getVisualizationConfig(
+        VisualizationType.Heatmap,
+        {
+            id: 'card',
+            propertyId,
+            visualizationType: VisualizationType.Heatmap,
+            displayName: 'Rating',
+            configuredAt: 0,
+            ...cardConfig
+        },
+        () => undefined,
+        { ...createDefaultPropertyDefinition('id', 0), ...settings }
+    )
+    return new HeatmapVisualization(
+        containerEl,
+        {} as App,
+        propertyId,
+        'Rating',
+        config as HeatmapConfig
+    )
+}
 
+let restoreDom = (): void => undefined
+beforeAll(() => {
+    restoreDom = installDomStandIns()
+})
+afterAll(() => {
+    restoreDom()
+})
+
+describe('heatmap cell tooltip', () => {
     /** What the tooltip of the day says, on a card configured by this definition */
     function dayTooltip(
         ratings: number[],
         settings: Partial<PropertyDefinition>,
         valueFormat?: HeatmapConfig['valueFormat']
     ): string | undefined {
-        const definition = { ...createDefaultPropertyDefinition('id', 0), ...settings }
-        const card = new HeatmapVisualization(
-            anyElement(),
-            {} as App,
-            propertyId,
-            'Rating',
-            getVisualizationConfig(
-                VisualizationType.Heatmap,
-                {
-                    id: 'card',
-                    propertyId,
-                    visualizationType: VisualizationType.Heatmap,
-                    displayName: 'Rating',
-                    configuredAt: 0,
-                    valueFormat
-                },
-                () => undefined,
-                definition
-            ) as HeatmapConfig
-        )
+        const card = createCard(settings, { valueFormat })
         card.render(notesOfTheDay(...ratings))
         const [day] = card.getExportData()!.rows
         return card['formatCellTooltip'](heatmapCell(day!))?.value
@@ -79,6 +89,27 @@ describe('heatmap cell tooltip', () => {
         expect(dayTooltip([1, 3], { valueMapping, valueEmojis: { '2': '😐' } })).toBe(
             'Rating: 😐 2.00'
         )
+    })
+
+    test('a value the mapping does not list is never named by the text of 0', () => {
+        const mapping = { valueMapping: { none: 0, home: 1 } }
+        const card = createCard(mapping)
+        const says = (): string[] =>
+            card
+                .getExportData()!
+                .rows.map((row) => card['formatCellTooltip'](heatmapCell(row))!.value!)
+        const [none] = notesOfTheDay(0)
+        const sick = { ...none!, isUnmapped: true }
+
+        card.render([none!])
+        expect(says()).toEqual(['Rating: none'])
+        // In place, on the same card
+        card.update([sick])
+        expect(says()).toEqual(['Rating: 0.00'])
+        card.update([none!])
+        expect(says()).toEqual(['Rating: none'])
+        card.render([sick])
+        expect(says()).toEqual(['Rating: 0.00'])
     })
 
     test('without a mapping, the value format of the card applies', () => {

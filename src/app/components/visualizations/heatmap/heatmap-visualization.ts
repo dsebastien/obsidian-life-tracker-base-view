@@ -51,6 +51,8 @@ export class HeatmapVisualization extends BaseVisualization {
     private scrollEl: HTMLElement | null = null
     private streaksEl: HTMLElement | null = null
     private heatmapData: HeatmapData | null = null
+    /** Days holding a value the value mapping does not list (issue #193) */
+    private unmappedDates = new Set<string>()
     private pendingScrollFrame: number | null = null
     /** Detach the delegated grid listeners (issue #104) */
     private detachListeners: (() => void) | null = null
@@ -103,6 +105,7 @@ export class HeatmapVisualization extends BaseVisualization {
             this.heatmapConfig.aggregationMethod,
             this.viewDateRange
         )
+        this.unmappedDates = this.findUnmappedDates(this.heatmapData)
 
         // Apply scale override if configured
         if (this.heatmapConfig.scale) {
@@ -251,6 +254,7 @@ export class HeatmapVisualization extends BaseVisualization {
 
         // Update stored data
         this.heatmapData = newData
+        this.unmappedDates = this.findUnmappedDates(newData)
 
         // Cell values changed, so their accessible labels did too
         this.applyCellAccessibility()
@@ -620,6 +624,13 @@ export class HeatmapVisualization extends BaseVisualization {
         }
     }
 
+    /** The days, as cells store them, that hold a value the mapping does not list */
+    private findUnmappedDates(data: HeatmapData): Set<string> {
+        return new Set(
+            data.cells.filter((cell) => cell.isUnmapped).map((cell) => formatDateISO(cell.date))
+        )
+    }
+
     /**
      * Build tooltip content for a cell from its data attributes.
      * Returns null when the cell has no date.
@@ -647,7 +658,9 @@ export class HeatmapVisualization extends BaseVisualization {
             // Emoji summary of the value, when the property defines one (#22)
             this.heatmapConfig.valueEmojis,
             this.heatmapConfig.valueFormat,
-            this.heatmapConfig.valueMapping
+            // The 0 counted for a value the mapping does not list is not the
+            // text that maps to 0
+            this.unmappedDates.has(dateStr) ? null : this.heatmapConfig.valueMapping
         )
     }
 

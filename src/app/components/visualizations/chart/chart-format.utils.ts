@@ -31,7 +31,8 @@ export function formatMetricValue(value: number, integersOnly: boolean): string 
  *
  * Any other point holds a number the plugin computed, which can land on a
  * mapped number without being that text: a period combining several notes, a
- * moving average, a running total, or the 0/1 presence of a list value.
+ * moving average, a running total, the 0/1 presence of a list value, or the 0
+ * counted for a value the mapping does not list.
  */
 export function isSingleEntryPoint(
     dataset: ChartDataset | undefined,
@@ -40,7 +41,7 @@ export function isSingleEntryPoint(
     runningTotal: boolean | undefined
 ): boolean {
     if (!dataset || runningTotal || dataset.isMovingAverage || dataset.isPresence) return false
-    return dataset.filePaths[index]?.length === 1
+    return dataset.filePaths[index]?.length === 1 && !dataset.unmapped?.[index]
 }
 
 /** One trailing parenthesized suffix, e.g. ` (Running Session)` */

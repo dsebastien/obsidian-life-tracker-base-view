@@ -57,9 +57,9 @@ number. Overlays and radar, scatter, and bubble charts always show numbers.
 
 - When several texts map to the same number, the tooltip shows the first one in
   the list.
-- A text that is not in the list counts as `0`. If one of your texts maps to `0`,
-  the tooltip shows that text for such a note too. Start your scale at `1` to tell
-  them apart.
+- A value that is not in the list counts as `0`, and its tooltip shows the
+  number `0`, also when one of your texts maps to `0`. On a heatmap both days have
+  the same color. Start your scale at `1` to tell the colors apart.
 
 ### Value direction (higher or lower is better)
 
