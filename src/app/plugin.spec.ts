@@ -34,14 +34,14 @@ describe('onExternalSettingsChange', () => {
         expect(saved.showConfettiOnCapture).toBe(false)
     })
 
-    test('notifies listeners with a full refresh', async () => {
+    test('tells listeners that any setting can differ', async () => {
         const { plugin } = await createPlugin({ propertyDefinitions: [definition('mood')] })
         const changes: SettingsChangeInfo[] = []
         plugin.onSettingsChange((_settings, info) => changes.push(info))
 
         await plugin.onExternalSettingsChange()
 
-        expect(changes).toEqual([{ type: 'full' }])
+        expect(changes).toEqual([{ type: 'settings-reloaded' }])
     })
 
     test('refreshes an open settings tab with the reloaded values', async () => {

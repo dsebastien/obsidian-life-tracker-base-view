@@ -173,6 +173,6 @@ ChartData → buildCartesianReferenceLines → buildCartesianModel (planYAxis) �
 ```
 
 - `buildCartesianModel` is shared by the first render and incremental updates, so both apply the same y-axis plan, clamping and marker datasets. An update whose marker datasets differ (outliers appear or disappear) falls back to a full render.
-- Tooltips read real values through a `getChartData()` getter, so a clamped point always reports its real value after updates.
+- Tooltips read real values through a `getChartData()` getter, so a clamped point always reports its real value after updates. They show a value mapping's text only for points that `isSingleEntryPoint` accepts (one note, not a computed series).
 - Gap breaks (`ChartData.gapBreaks`, from `gapBreaksFor`) are computed before the running total and the moving average; `initCartesianChart` hides the segments that cross them with Chart.js `segment` styles, read through the same getter so incremental updates move them.
 - The date-per-note axis uses a linear x scale over epoch ms and sets its ticks in `afterBuildTicks` from `buildDateTicks` (no Chart.js date adapter is bundled).

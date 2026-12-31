@@ -11,7 +11,11 @@ import type {
     XAxisSource
 } from '../column/column-config.types'
 import type { ChartColorScheme } from '../../../utils/color.utils'
-import type { EmojiMapping, ValuePolarity } from '../property/property-definition.types'
+import type {
+    EmojiMapping,
+    ValueMapping,
+    ValuePolarity
+} from '../property/property-definition.types'
 
 /**
  * A single data point for visualization.
@@ -30,6 +34,11 @@ export interface VisualizationDataPoint {
     displayLabel: string | null
     /** Extracted list/tag values for tag cloud visualization (empty array if not a list) */
     listValues: string[]
+    /**
+     * The value is not in the property's value mapping, so `numericValue` is a
+     * 0 the plugin counts for it, not a value of the user (issue #193)
+     */
+    isUnmapped?: boolean
 }
 
 /**
@@ -97,6 +106,8 @@ export interface HeatmapCell {
     value: number | null
     count: number
     filePaths: string[]
+    /** Holds a value the value mapping does not list, counted as 0 (issue #193) */
+    isUnmapped?: boolean
 }
 
 /**
@@ -158,6 +169,16 @@ export interface ChartDataset {
     propertyId?: BasesPropertyId
     /** Marks the synthetic moving-average dataset (dashed styling, issue #101) */
     isMovingAverage?: boolean
+    /**
+     * Marks a list value's 0/1 presence per period: counted by the plugin, not
+     * a value of the user (issue #193)
+     */
+    isPresence?: boolean
+    /**
+     * Per point, whether it holds a value the value mapping does not list,
+     * counted as 0 (issue #193). Absent: none does
+     */
+    unmapped?: boolean[]
     /**
      * Checkbox values (an overlay series of a boolean property): never
      * outlier-fitted, even once averaged per period
@@ -353,6 +374,8 @@ export interface VisualizationConfig {
     polarity?: ValuePolarity
     /** Value/range → emoji map from the property definition (issue #22) */
     valueEmojis?: EmojiMapping | null
+    /** Text → number map from the property definition, used to label values */
+    valueMapping?: ValueMapping | null
     /** How values read: plain numbers (absent) or durations (3.4.0) */
     valueFormat?: ValueFormat
 }

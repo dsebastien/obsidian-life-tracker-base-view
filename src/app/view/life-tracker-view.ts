@@ -191,6 +191,9 @@ export class LifeTrackerView extends BasesView implements FileProvider {
     // would otherwise ignore config-only changes (issue: color not applying).
     private forceFullRender = false
 
+    /** What the open cards took from the plugin settings, null before any render */
+    private renderedCardSettings: string | null = null
+
     // Debounce timer coalescing bursts of onDataUpdated() calls (vault load,
     // bulk note edits) into a single rebuild so visualizations don't thrash.
     private dataUpdateDebounceTimer: number | null = null
@@ -430,6 +433,31 @@ export class LifeTrackerView extends BasesView implements FileProvider {
     }
 
     /**
+     * What the cards of this view take from the plugin settings, as text to
+     * compare. The order inside a mapping counts: the first text of a number
+     * is its label.
+     */
+    private readCardSettings(): string {
+        const { highContrast, weekStartsOn, filenameDatePatterns } = this.plugin.settings
+        return JSON.stringify([
+            highContrast,
+            weekStartsOn,
+            filenameDatePatterns.map(({ pattern }) => pattern),
+            this.config.getOrder().map((propertyId) => {
+                const definition = this.findPropertyDefinition(propertyId)
+                const hasOwnCard = this.columnConfigService.getVisualizationCount(propertyId) > 0
+                return [
+                    propertyId,
+                    definition?.valueMapping,
+                    definition?.valueEmojis,
+                    definition?.polarity,
+                    hasOwnCard ? null : this.columnConfigService.findMatchingPreset(propertyId)
+                ]
+            })
+        ])
+    }
+
+    /**
      * Get data points for a specific property (with caching).
      * When showEmptyValues is false, filters out entries without meaningful data.
      */
@@ -549,6 +577,7 @@ export class LifeTrackerView extends BasesView implements FileProvider {
         // new color/scale/aggregation/etc. Consume the flag here.
         const forceFull = this.forceFullRender
         this.forceFullRender = false
+        this.renderedCardSettings = this.readCardSettings()
 
         // Check if we can do an incremental update (same structure, just data changed)
         const canIncrementalUpdate =
@@ -2670,9 +2699,7 @@ export class LifeTrackerView extends BasesView implements FileProvider {
 
             case 'animation-duration-changed':
                 // Just update animation duration on existing visualizations
-                for (const viz of this.visualizations.values()) {
-                    viz.visualization.setAnimationDuration(this.plugin.settings.animationDuration)
-                }
+                this.applyAnimationDuration()
                 break
 
             case 'property-definitions-changed':
@@ -2701,6 +2728,26 @@ export class LifeTrackerView extends BasesView implements FileProvider {
                 this.onDataUpdated()
                 break
 
+            case 'settings-reloaded':
+                // Any setting can differ, or none: sync tools also write the
+                // file for settings this view does not show. Building the cards
+                // again then only closes a maximized one and moves the heatmap
+                this.applyAnimationDuration()
+                if (
+                    this.renderedCardSettings !== null &&
+                    this.renderedCardSettings === this.readCardSettings()
+                ) {
+                    break
+                }
+                // Updating the cards in place would put new numbers next to the
+                // old value mapping, and a tooltip would name a text the note
+                // does not have (issue #193)
+                this.applyHighContrastClass()
+                this.cacheService.clearAll()
+                this.forceFullRender = true
+                this.onDataUpdated()
+                break
+
             case 'full':
             default:
                 // Full refresh for unknown changes - clear cache to ensure fresh data.
@@ -2711,6 +2758,13 @@ export class LifeTrackerView extends BasesView implements FileProvider {
                 this.cacheService.clearAll()
                 this.onDataUpdated()
                 break
+        }
+    }
+
+    /** Hand the animation duration of the settings to the open cards */
+    private applyAnimationDuration(): void {
+        for (const viz of this.visualizations.values()) {
+            viz.visualization.setAnimationDuration(this.plugin.settings.animationDuration)
         }
     }
 

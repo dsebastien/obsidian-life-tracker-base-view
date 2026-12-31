@@ -119,6 +119,20 @@ describe('DataAggregationService.createDataPoints', () => {
         expect(points[0]!.numericValue).toBe(0)
     })
 
+    test('tells the 0 of an unmapped value from the 0 of a mapped one (issue #193)', () => {
+        const entries = ['none', 'sick', 7, true, null].map((value, i) =>
+            makeEntry(`${i}.md`, value)
+        )
+        const def = makeDef({ valueMapping: { none: 0, home: 1 } })
+        const points = service.createDataPoints(entries, PROP_ID, 'Place', def, new Map())
+        expect(points.map((p) => p.numericValue)).toEqual([0, 0, 0, 0, null])
+        expect(points.map((p) => p.isUnmapped === true)).toEqual([false, true, true, true, false])
+
+        // Without a mapping, nothing is counted as 0
+        const plain = service.createDataPoints(entries, PROP_ID, 'Place', makeDef(), new Map())
+        expect(plain.some((p) => p.isUnmapped)).toBe(false)
+    })
+
     test('missing value stays null when valueMapping is configured', () => {
         // Bases hands a missing property over as a NullValue, whose toString()
         // (on its prototype, like every Bases Value) returns "null". A plain

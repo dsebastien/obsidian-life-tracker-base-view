@@ -153,6 +153,14 @@ describe('getVisualizationConfig - polarity and emojis (issues #21, #22)', () =>
         expect(config.valueEmojis).toBeNull()
     })
 
+    test('carries the value mapping, and none without a definition (overlays)', () => {
+        const definition = definitionWith('neutral')
+        definition.valueMapping = { '⭐': 1 }
+
+        expect(configWith(definition).valueMapping).toEqual({ '⭐': 1 })
+        expect(configWith(null).valueMapping).toBeNull()
+    })
+
     test('higher-is-better defaults the heatmap to green, lower-is-better to red', () => {
         expect(configWith(definitionWith('higher-is-better')).colorScheme).toEqual(
             HEATMAP_PRESETS['green']!
