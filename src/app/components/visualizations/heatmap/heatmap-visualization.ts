@@ -1132,7 +1132,11 @@ export class HeatmapVisualization extends BaseVisualization {
                 const box = item.createDiv({ cls: 'lt-heatmap-cell' })
                 setCssProps(box, { width: cellSize, height: cellSize, backgroundColor: color })
                 item.createSpan({
-                    text: formatLegendLabel(value, this.heatmapConfig.valueFormat)
+                    text: formatLegendLabel(
+                        value,
+                        this.heatmapConfig.valueFormat,
+                        this.heatmapConfig.valueMapping
+                    )
                 })
             }
             return

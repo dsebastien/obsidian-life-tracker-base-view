@@ -187,4 +187,10 @@ describe('heatmap legend', () => {
         expect(legend(mapping, {})).toEqual(['330', 'abc'])
         expect(legend(mapping, {}, 'duration-mm-ss')).toEqual(['5:30', 'abc'])
     })
+
+    test('a color is named by the texts of its number (issue #163)', () => {
+        const mapping = { '1': '#0072b2', '2': '#e69f00', '3': '#009e73' }
+        const valueMapping = { home: 1, weekend: 2, vacation: 2 }
+        expect(legend(mapping, { valueMapping })).toEqual(['home', 'weekend / vacation', '3'])
+    })
 })

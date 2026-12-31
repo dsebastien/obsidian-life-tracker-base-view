@@ -171,6 +171,7 @@ export {
     extractNumber,
     extractNumberWithMapping,
     resolveValueLabel,
+    resolveValueLabels,
     isBlankValue,
     extractBoolean,
     extractDate,
