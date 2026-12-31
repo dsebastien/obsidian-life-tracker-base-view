@@ -61,7 +61,8 @@ number. Overlays and radar, scatter, and bubble charts always show numbers.
   the list. The legend of a heatmap with custom colors shows all of them.
 - A value that is not in the list counts as `0`, and its tooltip shows the
   number `0`, also when one of your texts maps to `0`. On a heatmap both days have
-  the same color. Start your scale at `1` to tell the colors apart.
+  the same color, and a legend with your own colors then names both: `none / 0`.
+  Start your scale at `1` to tell the colors apart.
 
 ### Value direction (higher or lower is better)
 

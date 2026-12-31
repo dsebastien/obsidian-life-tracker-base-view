@@ -63,4 +63,15 @@ describe('formatLegendLabel with a value mapping (issue #163)', () => {
         expect(formatLegendLabel(' 2', undefined, places)).toBe(' 2')
         expect(formatLegendLabel('home', undefined, places)).toBe('home')
     })
+
+    test('the color of 0 also stands for the values the mapping does not list', () => {
+        const mapping = { none: 0, home: 1 }
+        // A day with such a value has this color, and its tooltip shows the number
+        expect(formatLegendLabel('0', undefined, mapping, true)).toBe('none / 0')
+        expect(formatLegendLabel('0', 'duration-mm-ss', mapping, true)).toBe('none / 0:00')
+        expect(formatLegendLabel('0', undefined, mapping, false)).toBe('none')
+        expect(formatLegendLabel('1', undefined, mapping, true)).toBe('home')
+        // Without a text for 0, the number says it all
+        expect(formatLegendLabel('0', undefined, { home: 1 }, true)).toBe('0')
+    })
 })

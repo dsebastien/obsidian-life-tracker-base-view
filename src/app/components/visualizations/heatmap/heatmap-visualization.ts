@@ -74,6 +74,8 @@ export class HeatmapVisualization extends BaseVisualization {
     private gridEl: HTMLElement | null = null
     private scrollEl: HTMLElement | null = null
     private streaksEl: HTMLElement | null = null
+    /** The legend of a discrete color scheme, null for any other */
+    private discreteLegendEl: HTMLElement | null = null
     private heatmapData: HeatmapData | null = null
     /** Days holding a value the value mapping does not list (issue #193) */
     private unmappedDates = new Set<string>()
@@ -372,6 +374,9 @@ export class HeatmapVisualization extends BaseVisualization {
 
         // Cell values changed, so their accessible labels did too
         this.applyCellAccessibility()
+
+        // The color of 0 can stand for other values than before
+        this.fillDiscreteLegend()
 
         // Refresh streak stats (cells changed, so streaks may have too)
         this.renderStreakStats()
@@ -1120,25 +1125,12 @@ export class HeatmapVisualization extends BaseVisualization {
         const { colorScheme, cellSize } = this.heatmapConfig
 
         if (isDiscreteHeatmapScheme(colorScheme)) {
-            const entries = Object.entries(colorScheme.mapping)
-            if (entries.length === 0) return
+            if (Object.keys(colorScheme.mapping).length === 0) return
 
-            const legend = container.createDiv({
+            this.discreteLegendEl = container.createDiv({
                 cls: 'lt-heatmap-legend lt-heatmap-legend--discrete'
             })
-
-            for (const [value, color] of entries) {
-                const item = legend.createDiv({ cls: 'lt-heatmap-legend-item' })
-                const box = item.createDiv({ cls: 'lt-heatmap-cell' })
-                setCssProps(box, { width: cellSize, height: cellSize, backgroundColor: color })
-                item.createSpan({
-                    text: formatLegendLabel(
-                        value,
-                        this.heatmapConfig.valueFormat,
-                        this.heatmapConfig.valueMapping
-                    )
-                })
-            }
+            this.fillDiscreteLegend()
             return
         }
 
@@ -1155,6 +1147,28 @@ export class HeatmapVisualization extends BaseVisualization {
         }
 
         legend.createSpan({ text: 'More' })
+    }
+
+    /**
+     * Write the swatches of a discrete scheme and their labels
+     */
+    private fillDiscreteLegend(): void {
+        const { colorScheme, cellSize, valueFormat, valueMapping } = this.heatmapConfig
+        const legend = this.discreteLegendEl
+        if (!legend || !isDiscreteHeatmapScheme(colorScheme)) return
+
+        const cells = this.heatmapData?.cells ?? []
+        const hasUnlistedDay = cells.some((cell) => cell.isUnmapped && cell.value === 0)
+
+        legend.empty()
+        for (const [value, color] of Object.entries(colorScheme.mapping)) {
+            const item = legend.createDiv({ cls: 'lt-heatmap-legend-item' })
+            const box = item.createDiv({ cls: 'lt-heatmap-cell' })
+            setCssProps(box, { width: cellSize, height: cellSize, backgroundColor: color })
+            item.createSpan({
+                text: formatLegendLabel(value, valueFormat, valueMapping, hasUnlistedDay)
+            })
+        }
     }
 
     /**

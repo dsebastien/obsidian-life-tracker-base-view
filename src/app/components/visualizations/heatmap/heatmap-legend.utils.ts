@@ -11,11 +11,14 @@ const TEXT_SEPARATOR = ' / '
  * - The texts that the property's value mapping pairs with that number (issue
  *   #163): all of them, because the color stands for each
  * - Without a text, the number in the card's value format, like in the tooltip
+ * - Both for the color of 0 when a day has it because of a value the mapping
+ *   does not list (`hasUnlistedDay`): the tooltip of that day shows the number
  */
 export function formatLegendLabel(
     key: string,
     valueFormat?: ValueFormat,
-    valueMapping?: ValueMapping | null
+    valueMapping?: ValueMapping | null,
+    hasUnlistedDay = false
 ): string {
     const numeric = key.trim() === '' ? Number.NaN : Number(key)
     if (!Number.isFinite(numeric)) return key
@@ -24,7 +27,8 @@ export function formatLegendLabel(
     // ("1.0") colors no day, so its color is not the one of the text
     const colorsDays = String(numeric) === key
     const texts = colorsDays ? resolveValueLabels(numeric, valueMapping) : []
-    if (texts.length > 0) return texts.join(TEXT_SEPARATOR)
-
-    return formatValue(numeric, valueFormat, () => key)
+    if (texts.length === 0 || (numeric === 0 && hasUnlistedDay)) {
+        texts.push(formatValue(numeric, valueFormat, () => key))
+    }
+    return texts.join(TEXT_SEPARATOR)
 }

@@ -272,6 +272,32 @@ describe('an open base follows its property definitions (issue #193)', () => {
             expect(legend()).toEqual(['office', '3'])
         })
 
+        test('agrees with the tooltip about a value the mapping does not list', async () => {
+            const { plugin } = await createPlugin([ratingDefinition({ none: 0, home: 1 })])
+            const { view, legend, tooltips } = openBase(plugin, ['none'], {
+                heatmapColors: colors('0', '1')
+            })
+            const card = view['visualizations'].get('heatmap')
+            const setNote = (rating: string): void => {
+                view.data = {
+                    data: [{ file: { path: '2026-11-01.md' }, getValue: () => rating }]
+                } as never
+                view.onDataUpdated()
+            }
+            expect((await tooltips())['heatmap']).toEqual(['Rating: none'])
+            expect(legend()).toEqual(['none', 'home'])
+
+            setNote('sick')
+            expect((await tooltips())['heatmap']).toEqual(['Rating: 0.00'])
+            expect(legend()).toEqual(['none / 0', 'home'])
+
+            setNote('none')
+            expect((await tooltips())['heatmap']).toEqual(['Rating: none'])
+            expect(legend()).toEqual(['none', 'home'])
+            // Every change was drawn on the same card
+            expect(view['visualizations'].get('heatmap')).toBe(card)
+        })
+
         test('stays when only the notes change', async () => {
             const { plugin } = await createPlugin([ratingDefinition({ home: 1, office: 2 })])
             const { view, legend, tooltips } = openBase(plugin, ['home'], {
