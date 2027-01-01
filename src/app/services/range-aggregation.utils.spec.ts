@@ -4,7 +4,9 @@ import { TimeGranularity, type VisualizationDataPoint } from '../types'
 import {
     aggregateForRangeChart,
     formatHoursAsTime,
-    parseRangeValue
+    parseRangeReferenceInput,
+    parseRangeValue,
+    placeRangeReferenceValue
 } from './range-aggregation.utils'
 import type { OverlayPropertyData } from './chart-aggregation.utils'
 
@@ -185,5 +187,41 @@ describe('aggregateForRangeChart (issue #81)', () => {
 
         // An inverted numeric bar is drawn as-is; Chart.js handles either order
         expect(result.bars).toEqual([[80, 60]])
+    })
+})
+
+describe('placeRangeReferenceValue', () => {
+    // Nights: bed around 23:00-00:30 (starts pushed past midnight), up around 07:00
+    const bedtimes = [23, 23.5, 24.5]
+    const wakeUps = [30.5, 31.25, 32]
+
+    test('a wake-up target lands among the wake-ups, a bedtime target among the bedtimes', () => {
+        expect(placeRangeReferenceValue(7.5, wakeUps, true)).toBe(31.5)
+        expect(placeRangeReferenceValue(23, bedtimes, true)).toBe(23)
+        // 00:15 belongs to the same band as the 23:00 bedtimes
+        expect(placeRangeReferenceValue(0.25, bedtimes, true)).toBe(24.25)
+    })
+
+    test('a target outside the data takes the nearest day, not the plain time', () => {
+        expect(placeRangeReferenceValue(6, wakeUps, true)).toBe(30)
+    })
+
+    test('daytime ranges and plain numbers stay where they are', () => {
+        expect(placeRangeReferenceValue(17.5, [17, 18], true)).toBe(17.5)
+        expect(placeRangeReferenceValue(7.5, [70, 75], false)).toBe(7.5)
+    })
+})
+
+describe('parseRangeReferenceInput', () => {
+    test('reads a clock time as hours, and a plain number as is', () => {
+        expect(parseRangeReferenceInput('7:30')).toBe(7.5)
+        expect(parseRangeReferenceInput(' 23:00 ')).toBe(23)
+        expect(parseRangeReferenceInput('72.5')).toBe(72.5)
+    })
+
+    test('rejects what is neither, instead of storing a wrong line', () => {
+        expect(parseRangeReferenceInput('')).toBeNull()
+        expect(parseRangeReferenceInput('25:00')).toBeNull()
+        expect(parseRangeReferenceInput('7h30')).toBeNull()
     })
 })

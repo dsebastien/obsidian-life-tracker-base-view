@@ -376,7 +376,7 @@ value-to-color control. See [Heatmap](#heatmap).
 
 ## Reference Lines
 
-For cartesian charts only (Line, Bar, Area):
+For cartesian charts (Line, Bar, Area) and range charts:
 
 - Add horizontal lines at threshold values
 - Useful for limits and milestones
@@ -385,6 +385,8 @@ For cartesian charts only (Line, Bar, Area):
 - Drawn together with the goal target's line when both are configured: the
   target uses a tighter dash and anchors its label at the left edge, the
   reference line at the right
+- On a range chart, the start and the end property each take one, typed as a
+  clock time: see [Range Charts](overlays.md#range-charts)
 
 Example uses:
 

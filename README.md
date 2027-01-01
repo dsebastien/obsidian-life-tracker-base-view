@@ -43,7 +43,7 @@ You can find more details and background information here: https://www.knowii.ne
 - **Progressive rendering**: card outlines appear instantly and fill in one by one, so large dashboards are usable while they draw
 - **Visualization presets**: auto-apply settings to properties by name pattern
 - **Scale configuration**: auto-detect or manual min/max for numeric visualizations
-- **Reference lines**: add horizontal reference lines to cartesian charts (line, bar, area) to track values against thresholds (e.g., weight target); shown alongside the goal target's own line when both are set
+- **Reference lines**: add horizontal reference lines to cartesian charts (line, bar, area) to track values against thresholds (e.g., weight target); shown alongside the goal target's own line when both are set. Range charts take one for the start and one for the end, typed as a clock time (a 7:30 wake-up target)
 - **Color schemes**: 6 chart color schemes (green, blue, purple, orange, red, and a colorblind-friendly palette) for all chart types
 - **Chart options**: toggle legend, grid lines, and more
 - **Responsive resizing**: visualizations automatically adjust to available space

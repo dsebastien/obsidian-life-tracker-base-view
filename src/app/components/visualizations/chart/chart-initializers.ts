@@ -699,7 +699,8 @@ export function initRangeChart(
     ctx: CanvasRenderingContext2D,
     data: RangeChartData,
     chartConfig: ChartConfig,
-    onClick: (elements: ChartClickElement[]) => void
+    onClick: (elements: ChartClickElement[]) => void,
+    referenceLines?: ReferenceLineSpec[]
 ): ChartInstance {
     const colors = getChartColorScheme(chartConfig.colorScheme)
     const color = colors[0] ?? '#8884d8'
@@ -708,6 +709,16 @@ export function initRangeChart(
     const integersOnly = areAllValuesIntegers(flatValues)
     const formatValue = (value: number): string =>
         data.timeMode ? formatHoursAsTime(value) : formatMetricValue(value, integersOnly)
+
+    // Reference lines of the start and end properties, kept in view like on
+    // the other cartesian charts: an explicit scale bound still wins
+    const labelCount = data.labels.length
+    const annotations = buildReferenceLineAnnotations(referenceLines, labelCount)
+    const { suggestedMin, suggestedMax } = referenceLineBounds(
+        referenceLines,
+        labelCount,
+        chartConfig
+    )
 
     return new Chart(ctx, {
         type: 'bar',
@@ -743,6 +754,9 @@ export function initRangeChart(
             plugins: {
                 legend: {
                     display: chartConfig.showLegend
+                },
+                annotation: {
+                    annotations
                 },
                 tooltip: {
                     enabled: true,
@@ -782,6 +796,8 @@ export function initRangeChart(
                     // from bedtime down to wake-up. Ticks, bars, tooltips and
                     // an explicit min/max stay in value space
                     reverse: chartConfig.reverseYAxis === true,
+                    suggestedMin,
+                    suggestedMax,
                     grid: {
                         display: chartConfig.showGrid
                     },

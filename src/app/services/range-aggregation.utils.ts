@@ -74,6 +74,59 @@ export function formatHoursAsTime(hours: number): string {
     return `${String(wholeHours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
 }
 
+/**
+ * Read a reference line value typed for a range chart: a time of day ("7:30",
+ * stored as hours, 7.5) or a plain number. Null when it is neither.
+ */
+export function parseRangeReferenceInput(raw: string): number | null {
+    const text = raw.trim()
+    if (text === '') return null
+
+    const timeMatch = TIME_OF_DAY_PATTERN.exec(text)
+    if (timeMatch) {
+        const hours = Number(timeMatch[1])
+        const minutes = Number(timeMatch[2])
+        const seconds = Number(timeMatch[3] ?? 0)
+        if (hours >= 24 || minutes >= 60 || seconds >= 60) return null
+        return hours + minutes / 60 + seconds / 3600
+    }
+
+    const value = Number(text)
+    return Number.isFinite(value) ? value : null
+}
+
+/**
+ * Where a reference line sits on the range chart's y-axis.
+ *
+ * Outside time mode the value is used as is. In time mode the axis runs past
+ * midnight (a 07:15 wake-up after a 23:30 bedtime is drawn at 31.25), so a
+ * time of day has several positions a day apart: the line takes the one
+ * closest to the values of its own side — the bar starts for the start
+ * property's line, the bar ends for the end property's. A 7:30 line on the
+ * end side of a night lands at 31.5, among the wake-ups; a 23:00 line on the
+ * start side stays at 23. A tie goes to the earlier position.
+ */
+export function placeRangeReferenceValue(
+    value: number,
+    sideValues: number[],
+    timeMode: boolean
+): number {
+    if (!timeMode || sideValues.length === 0) return value
+
+    const lo = Math.min(...sideValues)
+    const hi = Math.max(...sideValues)
+    const distance = (position: number): number =>
+        position < lo ? lo - position : position > hi ? position - hi : 0
+
+    // Ends reach 48 when the starts themselves were pushed into the next day
+    const timeOfDay = ((value % 24) + 24) % 24
+    let best = timeOfDay
+    for (const candidate of [timeOfDay + 24, timeOfDay + 48]) {
+        if (distance(candidate) < distance(best)) best = candidate
+    }
+    return best
+}
+
 interface PeriodValue {
     date: Date
     value: ParsedRangeValue | null
@@ -205,6 +258,8 @@ export function aggregateForRangeChart(
         displayName,
         startLabel: startData.displayName,
         endLabel: endData.displayName,
+        startPropertyId: startData.propertyId,
+        endPropertyId: endData.propertyId,
         labels,
         bars: rawBars.map((bar) => (bar === null ? null : [bar.start, bar.end])),
         filePaths,

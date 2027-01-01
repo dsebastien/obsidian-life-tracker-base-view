@@ -1,8 +1,13 @@
 import type { BasesPropertyId } from 'obsidian'
 import { TimeGranularity } from '../../../types'
-import type { ChartConfig, ChartDataset, ReferenceLineConfig } from '../../../types'
+import type { ChartConfig, ChartDataset, RangeChartData, ReferenceLineConfig } from '../../../types'
 import { formatTargetAmount, formatValue, getChartColorScheme } from '../../../../utils'
 import { periodLabel } from '../../../services/progress-aggregation.utils'
+import { formatMetricValue } from './chart-format.utils'
+import {
+    formatHoursAsTime,
+    placeRangeReferenceValue
+} from '../../../services/range-aggregation.utils'
 
 /**
  * One horizontal line to draw across a cartesian chart, with enough styling
@@ -195,6 +200,67 @@ export function buildCartesianReferenceLines(
                 dash: REFERENCE_LINE_DASH,
                 labelPosition: 'end'
             })
+        })
+    }
+
+    return referenceLines
+}
+
+/**
+ * Build the reference lines of a range chart: the overlay's per-property
+ * lines, one for the start property and one for the end property.
+ *
+ * Each line is placed on its own side of the bars (see
+ * `placeRangeReferenceValue`). The bars all share the scheme's first color,
+ * and a line in that color disappears where it crosses them: the start line
+ * takes the second color and the end line the third, falling back to the
+ * previous color when the scheme is shorter.
+ */
+export function buildRangeReferenceLines(
+    chartConfig: ChartConfig,
+    overlayReferenceLines: Record<BasesPropertyId, ReferenceLineConfig> | undefined,
+    data: RangeChartData
+): ReferenceLineSpec[] {
+    if (!overlayReferenceLines) return []
+
+    const colors = getChartColorScheme(chartConfig.colorScheme)
+    const barColor = colors[0] ?? '#8884d8'
+    const startColor = colors[1] ?? barColor
+    const endColor = colors[2] ?? startColor
+    const bars = data.bars.filter((bar): bar is [number, number] => bar !== null)
+
+    const sides = [
+        {
+            propertyId: data.startPropertyId,
+            name: data.startLabel,
+            values: bars.map((bar) => bar[0]),
+            color: startColor
+        },
+        {
+            propertyId: data.endPropertyId,
+            name: data.endLabel,
+            values: bars.map((bar) => bar[1]),
+            color: endColor
+        }
+    ]
+
+    const referenceLines: ReferenceLineSpec[] = []
+    for (const side of sides) {
+        const refLineConfig = overlayReferenceLines[side.propertyId]
+        if (!refLineConfig?.enabled || !Number.isFinite(refLineConfig.value)) continue
+
+        const value = placeRangeReferenceValue(refLineConfig.value, side.values, data.timeMode)
+        // Read like the chart's own axis and tooltips. The line's value
+        // decides its decimals: a 72.5 target among whole numbers stays 72.5
+        const shown = data.timeMode
+            ? formatHoursAsTime(value)
+            : formatMetricValue(value, Number.isInteger(value))
+        referenceLines.push({
+            value,
+            label: refLineConfig.label ?? `${side.name}: ${shown}`,
+            color: side.color,
+            dash: REFERENCE_LINE_DASH,
+            labelPosition: 'end'
         })
     }
 

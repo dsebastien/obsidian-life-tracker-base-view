@@ -148,6 +148,9 @@ export interface RangeChartData {
     startLabel: string
     /** Display name of the property providing the bar's end */
     endLabel: string
+    /** The start and end properties, to match their overlay reference lines */
+    startPropertyId: BasesPropertyId
+    endPropertyId: BasesPropertyId
     /** Period labels (x-axis) */
     labels: string[]
     /** [start, end] per period in axis units; null when either side is missing */

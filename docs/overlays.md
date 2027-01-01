@@ -62,6 +62,8 @@ Each property in an overlay can have its own reference line:
 3. Enter target values for enabled properties
 4. Lines are color-coded to match each property's dataset
 
+A range chart takes clock times here: see [Range Charts](#range-charts).
+
 ## Range Charts
 
 A range chart draws one floating bar per period, spanning from a **start**
@@ -95,9 +97,25 @@ the direction changes; the values, the tooltips and the CSV export stay the
 same. The option shows only when the chart type is **Range chart**
 (`reverseYAxis: true` on the overlay in the `.base` file).
 
-Per-period aggregation, reference lines, targets, and the legend do not apply
-to range charts; clicking a bar opens the period's notes, and CSV export
-writes the formatted times.
+**Reference lines**: the start and the end property can each have a reference
+line, set in the overlay editor's **Reference lines** section — a 7:30 wake-up
+target, or a 23:00 bedtime.
+
+- Type a clock time (`7:30`) or a plain number. A time is stored in hours
+  (`7:30` is `7.5`).
+- The start property's line is drawn among the bar starts and the end
+  property's among the bar ends. On a chart of nights, a `7:30` line on the
+  wake-up property sits with the wake-ups, past midnight, and a `23:00` line on
+  the bedtime property sits with the bedtimes.
+- A target outside your data is still shown: the axis grows to include it,
+  unless the overlay has a fixed scale.
+- The lines use the next colors of the chart's color scheme, so they stay
+  visible where they cross the bars.
+- With **Reverse y-axis** on, the lines flip with the bars.
+
+Per-period aggregation, targets, and the legend do not apply to range charts;
+clicking a bar opens the period's notes, and CSV export writes the formatted
+times.
 
 ## Legend
 
