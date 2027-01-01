@@ -534,6 +534,10 @@ When the "Capture properties" command is invoked from a custom base view (Life T
 - Heatmap tooltips replace their subtitle with "Tap again to open" while a cell is armed, so the two-step interaction is discoverable where hover does not exist.
 - On a daily heatmap that can fill days, an empty day (cell or placeholder) is a target too: the first tap arms it with "Tap again to fill in", the second tap opens quick add for that day (see Heatmap Fill-In). Mouse and keyboard fill it in straight away.
 
+## Popout Windows
+
+- The tooltip of a card (heatmap, tag cloud, timeline) shows in the window of its view: its element is in the document of its container, moves there on show when the view changed windows, and is kept inside that window by that window's size. Never `activeDocument`: a redraw can run while another window (the settings) is the active one (issue #222)
+
 ## Reduced Motion
 
 - Decorative animations (confetti, Chart.js animations, CSS keyframe animations) MUST respect the OS-level `prefers-reduced-motion` setting (issue #109)

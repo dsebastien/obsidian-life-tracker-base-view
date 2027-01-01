@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { Tooltip, formatHeatmapTooltip } from './tooltip'
 import { TimeGranularity, type AggregationMethod, type VisualizationDataPoint } from '../../types'
 import { sharedAggregationService } from '../../services/data-aggregation.service'
+import { anyElement } from '../../../test-stand-ins'
 
 const mapping = { '⭐': 1, '⭐⭐': 2, '⭐⭐⭐': 3 }
 const date = new Date(2026, 10, 25)
@@ -161,5 +162,27 @@ describe('Tooltip document', () => {
         tooltip.show(1, 2, 'title')
 
         expect(popout.appended).toEqual(main.appended)
+    })
+
+    it('stays inside the window it shows in, whatever the size of the main one', () => {
+        const frames: (() => void)[] = []
+        const popout = {
+            innerWidth: 300,
+            innerHeight: 200,
+            requestAnimationFrame: (frame: () => void) => frames.push(frame)
+        }
+        const style: Record<string, string> = {}
+        // Sticks out of the right and the bottom edge of the popout
+        const el = anyElement({
+            style,
+            ownerDocument: { defaultView: popout },
+            getBoundingClientRect: () => ({ right: 320, bottom: 220, width: 100, height: 50 })
+        })
+        const body = anyElement({ createDiv: () => el })
+
+        new Tooltip(anyElement({ ownerDocument: { body } })).show(310, 215, 'title')
+        for (const frame of frames) frame()
+
+        expect(style).toEqual({ left: '190px', top: '140px' })
     })
 })
