@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
+import * as obsidian from 'obsidian'
 import type { App, BasesPropertyId } from 'obsidian'
 import { HeatmapVisualization } from './heatmap-visualization'
 import { getVisualizationConfig } from '../../../view/visualization-config.helper'
@@ -19,6 +20,7 @@ import {
     recordingElement,
     type CreatedNode
 } from '../../../../test-stand-ins'
+import { getWeekStartDay, setWeekStartDay } from '../../../../utils'
 
 const propertyId = 'note.rating' as BasesPropertyId
 
@@ -192,5 +194,182 @@ describe('heatmap legend', () => {
         const mapping = { '1': '#0072b2', '2': '#e69f00', '3': '#009e73' }
         const valueMapping = { home: 1, weekend: 2, vacation: 2 }
         expect(legend(mapping, { valueMapping })).toEqual(['home', 'weekend / vacation', '3'])
+    })
+})
+
+describe('heatmap live week range updates (issue #223)', () => {
+    function noteOn(
+        year: number,
+        monthIndex: number,
+        day: number,
+        value = 1
+    ): VisualizationDataPoint {
+        return {
+            filePath: `note-${year}-${monthIndex + 1}-${day}.md`,
+            dateAnchor: {
+                date: new Date(year, monthIndex, day),
+                source: { type: 'filename', pattern: 'YYYY-MM-DD' },
+                confidence: 'high'
+            },
+            numericValue: value,
+            booleanValue: null,
+            displayLabel: null,
+            listValues: []
+        }
+    }
+
+    function recordedCard(showEmptyValues: boolean) {
+        const cells: DOMStringMap[] = []
+        const makeEl = (dataset: DOMStringMap = {}, isRoot = false): HTMLElement =>
+            anyElement({
+                createDiv: () => {
+                    const next: DOMStringMap = {}
+                    cells.push(next)
+                    return makeEl(next)
+                },
+                createSpan: () => makeEl({}),
+                ...(isRoot
+                    ? {
+                          empty: () => {
+                              cells.length = 0
+                          }
+                      }
+                    : {}),
+                dataset
+            })
+        const card = createCard({}, {}, makeEl({}, true))
+        card['heatmapConfig'].showEmptyValues = showEmptyValues
+        return {
+            card,
+            drawnDates: () => cells.map((d) => d['date']).filter((d): d is string => Boolean(d))
+        }
+    }
+
+    test('draws a new week column at the end and at the start of the range without reopening', () => {
+        const { card, drawnDates } = recordedCard(true)
+        const baseNotes = [noteOn(2026, 10, 2), noteOn(2026, 10, 8)] // Mon 2 Nov - Sun 8 Nov 2026
+        card.render(baseNotes)
+        const initialDates = drawnDates()
+        expect(initialDates).toContain('2026-11-02')
+        expect(initialDates).toContain('2026-11-08')
+        expect(initialDates).not.toContain('2026-11-09')
+        expect(initialDates).not.toContain('2026-11-01')
+
+        // New day in the following week (same month: November)
+        card.update([...baseNotes, noteOn(2026, 10, 9)])
+        expect(drawnDates()).toContain('2026-11-09')
+
+        // New day in the previous week (Sun 1 Nov, before Mon 2 Nov)
+        card.update([noteOn(2026, 10, 1), ...baseNotes, noteOn(2026, 10, 9)])
+        expect(drawnDates()).toContain('2026-11-01')
+        expect(drawnDates()).toContain('2026-11-09')
+    })
+
+    test('draws a new week day when empty values are hidden', () => {
+        const { card, drawnDates } = recordedCard(false)
+        const baseNotes = [noteOn(2026, 10, 2), noteOn(2026, 10, 8)]
+        card.render(baseNotes)
+        expect(drawnDates()).not.toContain('2026-11-09')
+
+        card.update([...baseNotes, noteOn(2026, 10, 9)])
+        expect(drawnDates()).toContain('2026-11-09')
+
+        card.update([noteOn(2026, 10, 1), ...baseNotes, noteOn(2026, 10, 9)])
+        expect(drawnDates()).toContain('2026-11-01')
+    })
+
+    test('follows the first day of the week of the settings', () => {
+        const previous = getWeekStartDay()
+        try {
+            setWeekStartDay(0)
+            const { card, drawnDates } = recordedCard(true)
+            const baseNotes = [noteOn(2026, 10, 1), noteOn(2026, 10, 7)] // Sun 1 Nov - Sat 7 Nov
+            card.render(baseNotes)
+            expect(drawnDates()).not.toContain('2026-11-08')
+
+            // Sunday: a new column here, the same week as Saturday from Monday on
+            card.update([...baseNotes, noteOn(2026, 10, 8)])
+            expect(drawnDates()).toContain('2026-11-08')
+        } finally {
+            setWeekStartDay(previous)
+        }
+    })
+
+    test('a weekly heatmap draws each week that gets its first value', () => {
+        const { card, drawnDates } = recordedCard(false)
+        card['heatmapConfig'].granularity = TimeGranularity.Weekly
+        const [first, last] = [noteOn(2026, 10, 2), noteOn(2026, 10, 16)]
+        card.render([first, last])
+        expect(drawnDates()).toEqual(['2026-11-02', '2026-11-16'])
+
+        // Inside the range
+        const middle = noteOn(2026, 10, 11)
+        card.update([first, middle, last])
+        expect(drawnDates()).toEqual(['2026-11-02', '2026-11-09', '2026-11-16'])
+
+        // After it: the note exists first (it moves the range), then its value
+        card.setViewDateRange({ minDate: new Date(2026, 10, 2), maxDate: new Date(2026, 10, 23) })
+        card.update([first, middle, last])
+        card.update([first, middle, last, noteOn(2026, 10, 23)])
+        expect(drawnDates()).toEqual(['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23'])
+
+        // No new week: the same grid, updated in place
+        const grid = card['gridEl']
+        card.update([first, middle, last, noteOn(2026, 10, 23, 5)])
+        expect(card['gridEl']).toBe(grid)
+    })
+
+    test('a note in a new week keeps the scroll position and announces a record', () => {
+        let onScroll = (): void => undefined
+        let scrollLeft = 0
+        /** A scroll element: a new one starts at 0 */
+        const scrollElement = (): HTMLElement => {
+            scrollLeft = 0
+            const known = anyElement({
+                scrollWidth: 900,
+                clientWidth: 300,
+                addEventListener: (_type: string, listener: () => void) => {
+                    onScroll = listener
+                }
+            })
+            return new Proxy(known, {
+                get: (node, key): unknown =>
+                    key === 'scrollLeft' ? scrollLeft : Reflect.get(node, key),
+                set: (_node, key, value) => {
+                    if (key === 'scrollLeft') scrollLeft = Number(value)
+                    return true
+                }
+            })
+        }
+        const heatmapEl = anyElement({
+            createDiv: ({ cls }: { cls: string }) =>
+                cls === 'lt-heatmap-scroll' ? scrollElement() : anyElement()
+        })
+        const card = createCard(
+            { polarity: 'higher-is-better' },
+            {},
+            anyElement({
+                createDiv: ({ cls }: { cls: string }) =>
+                    cls === 'lt-heatmap' ? heatmapEl : anyElement()
+            })
+        )
+        const announced: string[] = []
+        const notice = spyOn(obsidian, 'Notice').mockImplementation(((message: string) => {
+            announced.push(message)
+            return anyElement()
+        }) as never)
+        try {
+            const baseNotes = [noteOn(2026, 10, 2, 101), noteOn(2026, 10, 8, 102)]
+            card.render(baseNotes)
+            expect(scrollLeft).toBe(900)
+            scrollLeft = 120
+            onScroll()
+
+            card.update([...baseNotes, noteOn(2026, 10, 9, 103)])
+            expect(scrollLeft).toBe(120)
+            expect(announced).toEqual(['🏆 New record! Rating: 103'])
+        } finally {
+            notice.mockRestore()
+        }
     })
 })

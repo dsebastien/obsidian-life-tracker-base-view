@@ -54,6 +54,7 @@ Custom filename date patterns (issue #139) let users map their own naming conven
 - Right to left: the daily grid, its month labels and the empty-day target follow the text direction (the first week is the rightmost column). A heatmap that scrolls still opens on its end, the freshest data: there the end is the left edge.
 - On a daily heatmap that can fill days (see Heatmap Fill-In), placeholders are interactive: they take hover, click and the day menu, with a pointer cursor. The day is found from the pointer or touch position in the grid (gaps and points outside the grid are no day), and one reusable placeholder element is placed on it. Otherwise (weekly and coarser, or no fill-in) they stay inert: no pointer events, no pointer cursor.
 - A placeholder that gains a value is turned into a cell by a full re-render of that heatmap (the in-place update only patches existing cells), keeping the horizontal scroll position. Decided from the data, not the DOM: a day of the rendered grid that has a value now and had no cell at the last full render.
+- An open heatmap follows its weeks (issue #223): a data update draws a daily heatmap again when its first or last week changes (weeks as in Week Start), and a weekly heatmap when any week gains or loses its cell, also inside the range. That render keeps the horizontal scroll position and announces a new record, like any data update.
 
 ## Heatmap Fill-In
 

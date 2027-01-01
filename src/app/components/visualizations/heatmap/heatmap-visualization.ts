@@ -39,7 +39,7 @@ import {
     movedBeyondLongPress,
     tapAgainHint
 } from './heatmap-interaction'
-import { parseISO, isSameDay, isSameMonth, isSameYear, format as formatDate } from 'date-fns'
+import { parseISO, isSameDay, isSameYear, format as formatDate } from 'date-fns'
 import {
     computeRecord,
     formatRecordValue,
@@ -55,9 +55,18 @@ import {
     formatDateISO,
     getEventElement,
     isDiscreteHeatmapScheme,
+    isSameWeek,
     formatValue,
     setCssProps
 } from '../../../../utils'
+
+/** Whether both hold a cell for the same periods (cells are in date order) */
+function hasSamePeriods(a: HeatmapData, b: HeatmapData): boolean {
+    return (
+        a.cells.length === b.cells.length &&
+        a.cells.every((cell, i) => cell.date.getTime() === b.cells[i]?.date.getTime())
+    )
+}
 
 /**
  * GitHub-contribution-style heatmap visualization
@@ -351,9 +360,11 @@ export class HeatmapVisualization extends BaseVisualization {
             return
         }
 
-        // If date range changed significantly, do a full re-render
+        // Other periods to draw (e.g. a note in a new week): a full render.
+        // It stands in for the update, so the scroll position stays and a new
+        // record is still announced
         if (!this.canUpdateInPlace(newData)) {
-            this.render(data)
+            this.renderKeepingScroll(data)
             return
         }
 
@@ -392,7 +403,8 @@ export class HeatmapVisualization extends BaseVisualization {
     private canUpdateInPlace(newData: HeatmapData): boolean {
         if (!this.heatmapData) return false
 
-        // For daily/weekly granularity, check if the week range is the same
+        // For daily granularity, check if the week range is the same
+        // For weekly granularity, check if the weeks with a note are the same
         // For monthly/quarterly/yearly, check if the year range is the same
         const oldMin = this.heatmapData.minDate
         const oldMax = this.heatmapData.maxDate
@@ -401,9 +413,12 @@ export class HeatmapVisualization extends BaseVisualization {
 
         switch (this.heatmapConfig.granularity) {
             case TimeGranularity.Daily:
+                // Check if min/max stay within the same rendered week columns
+                return isSameWeek(oldMin, newMin) && isSameWeek(oldMax, newMax)
             case TimeGranularity.Weekly:
-                // Check if min/max are within same week range
-                return isSameMonth(oldMin, newMin) && isSameMonth(oldMax, newMax)
+                // Only weeks with a note have a cell, so the range says nothing:
+                // a week can gain its first value inside it
+                return hasSamePeriods(this.heatmapData, newData)
             case TimeGranularity.Monthly:
             case TimeGranularity.Quarterly:
                 // Check if within same year range
@@ -469,8 +484,8 @@ export class HeatmapVisualization extends BaseVisualization {
 
     /**
      * Full render that keeps the horizontal scroll position: filling in an old
-     * day must not jump the heatmap back to its end. It replaces an update, so
-     * a new personal record is still announced.
+     * day, or a note in a new week, must not jump the heatmap back to its end.
+     * It replaces an update, so a new personal record is still announced.
      */
     private renderKeepingScroll(data: VisualizationDataPoint[]): void {
         const wasAtEnd = this.wasScrolledToEnd
