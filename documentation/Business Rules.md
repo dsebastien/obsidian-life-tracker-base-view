@@ -54,6 +54,7 @@ Custom filename date patterns (issue #139) let users map their own naming conven
 - Right to left: the daily grid, its month labels and the empty-day target follow the text direction (the first week is the rightmost column). A heatmap that scrolls still opens on its end, the freshest data: there the end is the left edge.
 - On a daily heatmap that can fill days (see Heatmap Fill-In), placeholders are interactive: they take hover, click and the day menu, with a pointer cursor. The day is found from the pointer or touch position in the grid (gaps and points outside the grid are no day), and one reusable placeholder element is placed on it. Otherwise (weekly and coarser, or no fill-in) they stay inert: no pointer events, no pointer cursor.
 - A placeholder that gains a value is turned into a cell by a full re-render of that heatmap (the in-place update only patches existing cells), keeping the horizontal scroll position. Decided from the data, not the DOM: a day of the rendered grid that has a value now and had no cell at the last full render.
+- An open heatmap follows its weeks (issue #223): a data update draws a daily heatmap again when its first or last week changes (weeks as in Week Start), and a weekly heatmap when any week gains or loses its cell, also inside the range. That render keeps the horizontal scroll position and announces a new record, like any data update.
 
 ## Heatmap Fill-In
 
@@ -535,6 +536,10 @@ When the "Capture properties" command is invoked from a custom base view (Life T
 - Tapping a different target re-arms that one instead of navigating; a re-render disarms.
 - Heatmap tooltips replace their subtitle with "Tap again to open" while a cell is armed, so the two-step interaction is discoverable where hover does not exist.
 - On a daily heatmap that can fill days, an empty day (cell or placeholder) is a target too: the first tap arms it with "Tap again to fill in", the second tap opens quick add for that day (see Heatmap Fill-In). Mouse and keyboard fill it in straight away.
+
+## Popout Windows
+
+- The tooltip of a card (heatmap, tag cloud, timeline) shows in the window of its view: its element is in the document of its container, moves there on show when the view changed windows, and is kept inside that window by that window's size. Never `activeDocument`: a redraw can run while another window (the settings) is the active one (issue #222)
 
 ## Reduced Motion
 
