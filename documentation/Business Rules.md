@@ -220,7 +220,7 @@ When the "Capture properties" command is invoked from a custom base view (Life T
 - Discrete mode ignores min/max normalization entirely: a value maps to the same color whatever range surrounds it
 - A cell whose value has no mapping entry uses `fallback`, then `empty`; a null value always uses `empty`
 - Gradient cells are colored by CSS level classes driven by container CSS variables; discrete cells carry an inline `background-color`, because arbitrary mappings cannot be pre-declared as classes. Switching a card back to a gradient must clear that inline color
-- The legend follows the scheme: "Less → More" ramp for gradients, one labelled swatch per mapping entry for discrete schemes
+- The legend follows the scheme: "Less → More" ramp for gradients, one swatch per mapping entry for discrete schemes, labelled with the value mapping's text or else with the entry's value (see [Value Mapping Labels](#value-mapping-labels))
 - A custom mapping is stored inline on the per-visualization config and wins over any preset name, per-card or view-wide. Presets (settings tab) only ever store scheme _names_
 - Charts narrow the shared `colorScheme` field with `asChartColorScheme()`: a heatmap-only name (`viridis`, `cividis`) or an inline scheme object resolves to the default chart palette rather than leaking into a `ChartConfig`
 
@@ -281,7 +281,7 @@ When the "Capture properties" command is invoked from a custom base view (Life T
 - Settings writes are serialized through a queue (`createSerialQueue`): editors call `updateSettings` on every keystroke, and two overlapping `saveData` calls can otherwise land out of order, persisting the _older_ snapshot — a corruption that only surfaces after a restart
 - Each queued write persists the settings as they are when it runs, not when it was queued, so the last write always reflects the newest state
 - A failed write rejects for its own caller but does not wedge the queue
-- An external change to `data.json` (Sync, git, hand edit) is reloaded via `onExternalSettingsChange` and views get a `full` refresh. The reload never saves: writing back would turn a reload into an overwrite
+- An external change to `data.json` (Sync, git, hand edit) is reloaded via `onExternalSettingsChange` and views get a `settings-reloaded` change. The base view builds its cards again only when something they show differs from what they were built with (`readCardSettings`: the mapping, emojis and polarity of its properties, a preset that a property without its own card uses, high contrast, week start, date patterns). Otherwise the open cards stay, a maximized one and the position of a heatmap included. The reload never saves: writing back would turn a reload into an overwrite
 - An open settings tab is redrawn after such a reload (it is not a settings listener: it would redraw under the cursor on every keystroke)
 - A changed `data.json` that cannot be parsed (caught mid-write by a sync tool) or is missing keeps the current settings: resetting to defaults would let the next save wipe every property definition
 
@@ -296,9 +296,21 @@ When the "Capture properties" command is invoked from a custom base view (Life T
 - `valueEmojis` maps a value or range to an emoji — issue #22. Keys are an exact value (`3`) or an inclusive range (`1-2`, `1..2`, `-5--1`); reversed ranges are normalized, unparseable keys are ignored at render time and flagged in settings
 - Exact keys beat ranges, so `{ "0-10": "🙂", "10": "🎉" }` still celebrates a perfect score. Among overlapping ranges, the first configured one wins
 - Distinct from `valueMapping`, which converts text → number for input. `valueEmojis` goes number → emoji for display; a property may use both
-- Rendered in heatmap tooltips and in cartesian/scatter/bubble chart tooltips (prefixed to the value), and as one-tap entry buttons under the number editor. Pie/doughnut/polar/radar tooltips show category distributions, not tracked values, so they carry no emoji.
+- Rendered in heatmap tooltips and in cartesian/scatter/bubble chart tooltips (prefixed to the value), and as one-tap entry buttons under the number editor. Pie/doughnut/polar/radar tooltips show category distributions, not tracked values, so they carry no emoji. A value mapping label replaces the number and its emoji (see Value Mapping Labels)
 - The button highlighted in the editor is resolved with the same precedence as the tooltip (`findEmojiEntry`), so the selected button and the displayed emoji can never disagree — including for values inside a range. A range button records its lower bound — the only member of a range that can be named unambiguously
 - Emoji quick-entry is not rendered in compact grid cells: the row would not fit and cards must stay visually stable
+
+## Value Mapping Labels
+
+- Tooltips of heatmaps and of line, bar and area charts show the `valueMapping` text paired with a value (`⭐⭐` for 2) instead of the number and its emoji — issue #193. Only for a value that is exactly one entry of the user: a heatmap cell with `count === 1`, a chart point with exactly one note (`isSingleEntryPoint`). On the per-note axes that is every point of the property's own series, unless the card plots a running total
+- A number the plugin computed is never labelled, even when it equals a mapped number: a period combining several notes (average or sum), a moving average, a running total (its first point included), the 0/1 presence of a list value (`ChartDataset.isPresence`). It shows as before, emoji included
+- The count is the number of notes in the period, so with "Show empty values" on, a note without a value next to a single entry also turns the label off
+- The legend of a discrete heatmap scheme shows the text of a swatch's number too (`formatLegendLabel`) — issue #163. It names the color, not a day: a computed number can land on the same color, and its tooltip still shows the number. A number without a text is shown in the card's value format. A key that days never look up (`1.0`: the lookup is `String(value)`) gets no text, because its color is not the one of that text
+- Several texts mapped to one number: a tooltip shows the first one listed, the legend all of them, in the order of the settings page (`weekend / vacation`), because the color stands for each. A blank text is never a label: the settings page stores `'' → 0` as soon as a mapping row is added
+- A text is a label of a number only when a note with that text gets that number (`resolveValueLabels` asks `extractNumberWithMapping`). Note texts match without regard to case and the first entry wins: with `Home` → 1 and `home` → 2, a note saying `home` counts as 1, so neither a tooltip nor the legend shows `home` for 2
+- A value that matches no entry becomes 0 (see Range Charts). That 0 is counted by the plugin too, so it is never labelled, even when an entry maps to 0 (`VisualizationDataPoint.isUnmapped`, kept per cell and per chart point). On a heatmap, the day of such a note has the color of 0, as the day of a note whose text maps to 0. While such a day exists, a discrete legend names that color by the text and the number (`none / 0`), so it agrees with both tooltips
+- An open card keeps the mapping, emojis and polarity it was built with, and its legend is drawn with these too. An edit that changes which definition a card reads, or those fields (name, delete, reorder, mapping, emojis, polarity, Starter Kit import), therefore sends `property-definitions-changed`, never an untyped (`full`) change: the data would be new and the mapping old, and the tooltip would name a text the note does not have
+- Unchanged everywhere else: overlays (no single property definition), scatter, bubble, pie, doughnut, polar and radar tooltips, the "Less → More" legend, axis ticks, records and CSV
 
 ## Heatmap Aggregation
 
@@ -542,7 +554,7 @@ When the "Capture properties" command is invoked from a custom base view (Life T
 - `number` (default, absent): unchanged behavior. `duration-mm-ss`: the value is seconds, shown `m:ss`, `h:mm:ss` from one hour (330 → `5:30`). `duration-h-mm`: the value is minutes, shown `h:mm` (95 → `1:35`). Rounded to the unit shown
 - Negative or non-finite values fall back to the number format: they have no duration reading
 - Display only: aggregation, trend, records, targets and CSV keep working on the raw number. The trend row keeps its percentage
-- Applies to y-axis ticks, tooltips (moving average included), default reference-line and target labels (custom labels stay as typed), records and record notices, heatmap tooltips, numeric keys of a discrete heatmap legend, and progress ring amounts
+- Applies to y-axis ticks, tooltips (moving average included), default reference-line and target labels (custom labels stay as typed), records and record notices, heatmap tooltips, numeric keys of a discrete heatmap legend (those without a value mapping text), and progress ring amounts
 - Progress: only `sum`, `average` and `latest` amounts are formatted; `count` and `days` count entries or days, never the property's unit
 - Duration axes tick on a duration ladder (seconds: 1/2/5/10/15/30 s, 1/2/5/10/15/30 min, 1/2/3/6/12/24 h; minutes: 1/2/5/10/15/30 min, 1/2/3/6/12/24 h), the smallest step covering the range in at most 6 intervals
 - Line and area charts with a duration format fit the y-axis to their data instead of starting at 0: a pace of 5:00–7:00 drawn from 0:00 flattens every change. Bars always start at 0 (a bar from a non-zero baseline lies about its length). Number-format charts keep starting at 0. An explicit scale wins

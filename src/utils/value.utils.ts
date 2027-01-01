@@ -173,6 +173,44 @@ export function extractNumberWithMapping(
 }
 
 /**
+ * Reverse of {@link extractNumberWithMapping}: every text a value mapping pairs
+ * with exactly that number, in the order of the settings page.
+ *
+ * Only a text that gives a note this number: with `Home` → 1 and `home` → 2, a
+ * note saying "home" counts as 1, so nothing has 2 because of it. A blank text
+ * gives no number (that page stores `'' → 0` as soon as a mapping row is added).
+ *
+ * @example
+ * resolveValueLabels(4, { "weekend": 4, "home": 1, "vacation": 4 }) // returns ["weekend", "vacation"]
+ */
+export function resolveValueLabels(
+    value: number | null | undefined,
+    mapping: Record<string, number> | null | undefined
+): string[] {
+    if (value === null || value === undefined || !mapping) return []
+    return Object.keys(mapping).filter(
+        (key) => mapping[key] === value && extractNumberWithMapping(key, mapping) === value
+    )
+}
+
+/**
+ * The text to show for one value: the first of {@link resolveValueLabels}, or
+ * null when no entry maps to the value.
+ *
+ * Only for a value that is one entry of the user: a combined value (average,
+ * sum, running total) can land on a mapped number without being that text.
+ *
+ * @example
+ * resolveValueLabel(2, { "⭐": 1, "⭐⭐": 2 }) // returns "⭐⭐"
+ */
+export function resolveValueLabel(
+    value: number | null | undefined,
+    mapping: Record<string, number> | null | undefined
+): string | null {
+    return resolveValueLabels(value, mapping)[0] ?? null
+}
+
+/**
  * Extract boolean value.
  * Returns true/false for boolean values, null otherwise.
  */

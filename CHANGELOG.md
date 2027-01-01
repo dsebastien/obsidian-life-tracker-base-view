@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.8.0](https://github.com/dsebastien/obsidian-life-tracker-base-view/compare/3.7.1...3.8.0) (2026-12-31)
+
+### Your own texts in tooltips
+
+If you map texts to numbers (for example `⭐⭐` to 2), the tooltip of a heatmap day now shows your text instead of the number. So does the tooltip of a point on a line, bar or area chart. (#193)
+
+- You see the text only when the value is a single entry. Averages, sums, running totals and moving averages stay numbers.
+- When several texts have the same number, the tooltip shows the first one in your list.
+- If a property has both a value mapping and value emojis, the text replaces the emoji.
+
+The idea and the first version come from an outside contributor. Thank you! (#194)
+
+### Your own texts in the heatmap legend
+
+With **Colors → Custom mapping…**, the legend of a heatmap now shows your texts next to the colors, instead of `1`, `2`, `3`. (#163)
+
+- When several texts share a number, the legend lists them all, for example `weekend / vacation`.
+- A value that is not in your mapping still counts as 0. If a day has that color for this reason, the legend shows the number too, for example `none / 0`.
+
+This works for text properties. List properties are not supported yet.
+
+### Open cards follow your settings
+
+When you name or delete a property definition, or when a sync changes the plugin settings, the open cards now update too. Before, you had to reopen the base.
+
 ## [3.7.1](https://github.com/dsebastien/obsidian-life-tracker-base-view/compare/3.7.0...3.7.1) (2026-12-02)
 
 ### Daily heatmaps open faster on long time ranges
@@ -931,6 +956,7 @@ Claude-Session: https://claude.ai/code/session_01LM4hi11kohPVqgZNLpjRgh
 * **all:** removed animations for heatmaps (nok) ([1178a1f](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/1178a1ffe084166921f56e08c4d1f77126a9fe5c))
 * **all:** updated build to also take care of the CSS with Tailwind ([4091553](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/4091553d491051d4d8874438555fa49f8d0787ae))
 * **build:** handle copying manifest.json and versions.js in the build script ([4aff9ff](https://github.com/dsebastien/obsidian-life-tracker-base-view/commit/4aff9ff22ea4b9ccb6a735e56e6db3d499b91948))
+
 
 
 

@@ -7,6 +7,9 @@ export type SettingsChangeInfo =
     | { type: 'preset-deleted'; presetId: string }
     | { type: 'animation-duration-changed' }
     | { type: 'property-definitions-changed' }
+    // `data.json` changed outside the app and was reloaded. Every setting can
+    // differ, those baked into the open cards included, or none
+    | { type: 'settings-reloaded' }
     | { type: 'confetti-setting-changed' }
     | { type: 'high-contrast-changed' }
     // Capture targets and "Capture into": capture only, no view shows them

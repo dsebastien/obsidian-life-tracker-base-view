@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import {
     extractNumber,
     extractNumberWithMapping,
+    resolveValueLabel,
+    resolveValueLabels,
     isBlankValue,
     extractBoolean,
     extractDate,
@@ -399,5 +401,66 @@ describe('value-extractors', () => {
                 expect(isBlankValue(value)).toBe(false)
             }
         })
+    })
+})
+
+describe('resolveValueLabel', () => {
+    const mapping = { bad: 0, ok: 1, great: 2 }
+
+    test('returns the text mapped to the value', () => {
+        expect(resolveValueLabel(0, mapping)).toBe('bad')
+        expect(resolveValueLabel(2, mapping)).toBe('great')
+    })
+
+    test('returns null when no entry maps to the value', () => {
+        expect(resolveValueLabel(1.5, mapping)).toBeNull()
+    })
+
+    test('returns null without a value or a mapping', () => {
+        expect(resolveValueLabel(null, mapping)).toBeNull()
+        expect(resolveValueLabel(1, null)).toBeNull()
+    })
+
+    test('returns the first text when several map to the value', () => {
+        expect(resolveValueLabel(1, { fine: 1, ok: 1, great: 2 })).toBe('fine')
+    })
+
+    test('never returns a blank text', () => {
+        // "Add value mapping" stores '' → 0 before the user types anything
+        expect(resolveValueLabel(0, { '': 0 })).toBeNull()
+        expect(resolveValueLabel(0, { '   ': 0 })).toBeNull()
+        expect(resolveValueLabel(0, { '': 0, 'bad': 0 })).toBe('bad')
+    })
+})
+
+describe('resolveValueLabels', () => {
+    test('returns every text mapped to the value, in the order of the mapping', () => {
+        expect(resolveValueLabels(4, { weekend: 4, home: 1, vacation: 4 })).toEqual([
+            'weekend',
+            'vacation'
+        ])
+    })
+
+    test('leaves blank texts out', () => {
+        expect(resolveValueLabels(0, { '': 0, ' ': 0, 'none': 0 })).toEqual(['none'])
+    })
+
+    test('leaves a text out when a note with it gets the number of an earlier one', () => {
+        // Notes match without regard to case, so a note saying "home" counts as 1
+        const mapping = { Home: 1, home: 2, office: 2 }
+        expect(resolveValueLabels(1, mapping)).toEqual(['Home'])
+        expect(resolveValueLabels(2, mapping)).toEqual(['office'])
+        expect(resolveValueLabels(1, { Home: 1, home: 1 })).toEqual(['Home', 'home'])
+    })
+
+    test('leaves a text out when no note can match it', () => {
+        // Only in a data.json edited by hand: the settings page trims
+        expect(resolveValueLabels(1, { ' home': 1, 'office': 1 })).toEqual(['office'])
+    })
+
+    test('returns nothing without a value, a mapping or a match', () => {
+        expect(resolveValueLabels(null, { home: 1 })).toEqual([])
+        expect(resolveValueLabels(1, null)).toEqual([])
+        expect(resolveValueLabels(2, { home: 1 })).toEqual([])
     })
 })

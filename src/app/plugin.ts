@@ -367,7 +367,7 @@ export class LifeTrackerPlugin extends Plugin {
             return
         }
         this.applyLoadedSettings(loadedSettings)
-        this.notifySettingsChanged({ type: 'full' })
+        this.notifySettingsChanged({ type: 'settings-reloaded' })
         // Views listen for changes, the settings tab does not (it would redraw
         // under the user's cursor on every keystroke): refresh it explicitly
         this.settingTab?.refreshFromSettings()

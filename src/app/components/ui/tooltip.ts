@@ -1,6 +1,11 @@
-import { formatDateByGranularity, formatValue, formatValueWithEmoji } from '../../../utils'
+import {
+    formatDateByGranularity,
+    formatValue,
+    formatValueWithEmoji,
+    resolveValueLabel
+} from '../../../utils'
 import { TimeGranularity } from '../../types'
-import type { EmojiMapping, ValueFormat } from '../../types'
+import type { EmojiMapping, ValueFormat, ValueMapping } from '../../types'
 
 /**
  * Shared tooltip component for visualizations
@@ -104,17 +109,24 @@ export function formatHeatmapTooltip(
     /** Value → emoji map from the property definition (issue #22) */
     valueEmojis?: EmojiMapping | null,
     /** The card's value format (3.4.0); absent reads as numbers */
-    valueFormat?: ValueFormat
+    valueFormat?: ValueFormat,
+    /** Text → number map: a cell holding a single entry shows its text (#193) */
+    valueMapping?: ValueMapping | null
 ): { title: string; value: string; subtitle: string } {
     const dateStr = formatDateByGranularity(date, granularity)
 
+    // The average or sum of several entries can land on a mapped number
+    // without being that text: only a single entry is labelled
+    const label = count === 1 ? resolveValueLabel(value, valueMapping) : null
+
     const valueStr =
         value !== null
-            ? formatValueWithEmoji(
+            ? (label ??
+              formatValueWithEmoji(
                   value,
                   valueEmojis,
                   formatValue(value, valueFormat, (v) => v.toFixed(2))
-              )
+              ))
             : 'No data'
 
     const subtitle = count > 0 ? `${count} ${count === 1 ? 'entry' : 'entries'}` : ''

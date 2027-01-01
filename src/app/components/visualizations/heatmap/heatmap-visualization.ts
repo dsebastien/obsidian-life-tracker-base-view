@@ -10,6 +10,7 @@ import type {
     VisualizationDateRange
 } from '../../../types'
 import { sharedAggregationService } from '../../../services/data-aggregation.service'
+import { formatLegendLabel } from './heatmap-legend.utils'
 import { Tooltip, formatHeatmapTooltip } from '../../ui/tooltip'
 import {
     DEFAULT_CELL_RADIUS_PX,
@@ -73,7 +74,11 @@ export class HeatmapVisualization extends BaseVisualization {
     private gridEl: HTMLElement | null = null
     private scrollEl: HTMLElement | null = null
     private streaksEl: HTMLElement | null = null
+    /** The legend of a discrete color scheme, null for any other */
+    private discreteLegendEl: HTMLElement | null = null
     private heatmapData: HeatmapData | null = null
+    /** Days holding a value the value mapping does not list (issue #193) */
+    private unmappedDates = new Set<string>()
     private pendingScrollFrame: number | null = null
     /** Detach the delegated grid listeners (issue #104) */
     private detachListeners: (() => void) | null = null
@@ -158,6 +163,7 @@ export class HeatmapVisualization extends BaseVisualization {
             this.heatmapConfig.aggregationMethod,
             this.viewDateRange
         )
+        this.unmappedDates = this.findUnmappedDates(this.heatmapData)
 
         // Apply scale override if configured
         if (this.heatmapConfig.scale) {
@@ -364,9 +370,13 @@ export class HeatmapVisualization extends BaseVisualization {
 
         // Update stored data
         this.heatmapData = newData
+        this.unmappedDates = this.findUnmappedDates(newData)
 
         // Cell values changed, so their accessible labels did too
         this.applyCellAccessibility()
+
+        // The color of 0 can stand for other values than before
+        this.fillDiscreteLegend()
 
         // Refresh streak stats (cells changed, so streaks may have too)
         this.renderStreakStats()
@@ -895,6 +905,13 @@ export class HeatmapVisualization extends BaseVisualization {
         }
     }
 
+    /** The days, as cells store them, that hold a value the mapping does not list */
+    private findUnmappedDates(data: HeatmapData): Set<string> {
+        return new Set(
+            data.cells.filter((cell) => cell.isUnmapped).map((cell) => formatDateISO(cell.date))
+        )
+    }
+
     /**
      * Build tooltip content for a cell from its data attributes.
      * Returns null when the cell has no date.
@@ -921,7 +938,10 @@ export class HeatmapVisualization extends BaseVisualization {
             this.heatmapConfig.granularity,
             // Emoji summary of the value, when the property defines one (#22)
             this.heatmapConfig.valueEmojis,
-            this.heatmapConfig.valueFormat
+            this.heatmapConfig.valueFormat,
+            // The 0 counted for a value the mapping does not list is not the
+            // text that maps to 0
+            this.unmappedDates.has(dateStr) ? null : this.heatmapConfig.valueMapping
         )
         if (count === 0 && this.canFillDays()) {
             return { ...tooltip, subtitle: FILL_HINT }
@@ -1105,26 +1125,12 @@ export class HeatmapVisualization extends BaseVisualization {
         const { colorScheme, cellSize } = this.heatmapConfig
 
         if (isDiscreteHeatmapScheme(colorScheme)) {
-            const entries = Object.entries(colorScheme.mapping)
-            if (entries.length === 0) return
+            if (Object.keys(colorScheme.mapping).length === 0) return
 
-            const legend = container.createDiv({
+            this.discreteLegendEl = container.createDiv({
                 cls: 'lt-heatmap-legend lt-heatmap-legend--discrete'
             })
-
-            for (const [value, color] of entries) {
-                const item = legend.createDiv({ cls: 'lt-heatmap-legend-item' })
-                const box = item.createDiv({ cls: 'lt-heatmap-cell' })
-                setCssProps(box, { width: cellSize, height: cellSize, backgroundColor: color })
-                // Mapping keys are stringified values: show numeric ones in the
-                // card's value format, like the tooltip does
-                const numeric = value.trim() === '' ? Number.NaN : Number(value)
-                item.createSpan({
-                    text: Number.isFinite(numeric)
-                        ? formatValue(numeric, this.heatmapConfig.valueFormat, () => value)
-                        : value
-                })
-            }
+            this.fillDiscreteLegend()
             return
         }
 
@@ -1141,6 +1147,28 @@ export class HeatmapVisualization extends BaseVisualization {
         }
 
         legend.createSpan({ text: 'More' })
+    }
+
+    /**
+     * Write the swatches of a discrete scheme and their labels
+     */
+    private fillDiscreteLegend(): void {
+        const { colorScheme, cellSize, valueFormat, valueMapping } = this.heatmapConfig
+        const legend = this.discreteLegendEl
+        if (!legend || !isDiscreteHeatmapScheme(colorScheme)) return
+
+        const cells = this.heatmapData?.cells ?? []
+        const hasUnlistedDay = cells.some((cell) => cell.isUnmapped && cell.value === 0)
+
+        legend.empty()
+        for (const [value, color] of Object.entries(colorScheme.mapping)) {
+            const item = legend.createDiv({ cls: 'lt-heatmap-legend-item' })
+            const box = item.createDiv({ cls: 'lt-heatmap-cell' })
+            setCssProps(box, { width: cellSize, height: cellSize, backgroundColor: color })
+            item.createSpan({
+                text: formatLegendLabel(value, valueFormat, valueMapping, hasUnlistedDay)
+            })
+        }
     }
 
     /**

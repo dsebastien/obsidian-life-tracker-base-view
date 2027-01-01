@@ -74,6 +74,7 @@ export class DataAggregationService {
 
             // Extract numeric value (excludes booleans)
             let numericValue = extractNumber(rawValue)
+            let isUnmapped = false
 
             // Apply custom value mapping if configured
             if (
@@ -90,6 +91,7 @@ export class DataAggregationService {
                     // Unmapped value - treat as 0 per user requirement. A
                     // missing value stays null: a day with no entry is not 0
                     numericValue = 0
+                    isUnmapped = true
                 }
             } else {
                 // No mapping - use standard extraction
@@ -124,7 +126,8 @@ export class DataAggregationService {
                 numericValue,
                 booleanValue,
                 displayLabel,
-                listValues
+                listValues,
+                ...(isUnmapped ? { isUnmapped } : {})
             }
         })
 
@@ -167,7 +170,10 @@ export class DataAggregationService {
         const maxDate = max(dates)
 
         // Group by time unit
-        const cellMap = new Map<string, { date: Date; values: number[]; filePaths: string[] }>()
+        const cellMap = new Map<
+            string,
+            { date: Date; values: number[]; filePaths: string[]; isUnmapped: boolean }
+        >()
 
         for (const point of validPoints) {
             const date = point.dateAnchor!.date
@@ -175,7 +181,7 @@ export class DataAggregationService {
             const normDate = normalizeDate(date, granularity)
 
             if (!cellMap.has(key)) {
-                cellMap.set(key, { date: normDate, values: [], filePaths: [] })
+                cellMap.set(key, { date: normDate, values: [], filePaths: [], isUnmapped: false })
             }
 
             const cell = cellMap.get(key)!
@@ -183,6 +189,7 @@ export class DataAggregationService {
                 cell.values.push(point.numericValue)
             }
             cell.filePaths.push(point.filePath)
+            if (point.isUnmapped) cell.isUnmapped = true
         }
 
         // Calculate cells
@@ -190,7 +197,7 @@ export class DataAggregationService {
         let minValue = Infinity
         let maxValue = -Infinity
 
-        for (const { date, values, filePaths } of cellMap.values()) {
+        for (const { date, values, filePaths, isUnmapped } of cellMap.values()) {
             // Combine multiple entries per period via the configured method
             // (average by default, sum for counter-style tracking — issue #98)
             const cellValue = values.length > 0 ? combineValues(values, aggregationMethod) : null
@@ -204,7 +211,8 @@ export class DataAggregationService {
                 date,
                 value: cellValue,
                 count: filePaths.length,
-                filePaths
+                filePaths,
+                ...(isUnmapped ? { isUnmapped } : {})
             })
         }
 
