@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { formatHeatmapTooltip } from './tooltip'
+import { Tooltip, formatHeatmapTooltip } from './tooltip'
 import { TimeGranularity, type AggregationMethod, type VisualizationDataPoint } from '../../types'
 import { sharedAggregationService } from '../../services/data-aggregation.service'
 
@@ -116,5 +116,50 @@ describe('formatHeatmapTooltip on days combining several notes', () => {
     })
     it('keeps the emoji of a combined value', () => {
         expect(dayTooltip([1, 3], 'average', { '2': '😐' })).toBe('Rating: 😐 2.00')
+    })
+})
+
+describe('Tooltip document', () => {
+    function fakeDocument(): { body: HTMLElement; appended: unknown[] } {
+        const appended: unknown[] = []
+        const body = {
+            createDiv: () => {
+                const el = { parentElement: body as unknown }
+                appended.push(el)
+                return Object.assign(el, {
+                    empty: () => {},
+                    createDiv: () => {},
+                    style: {},
+                    classList: { add: () => {} },
+                    ownerDocument: { defaultView: { requestAnimationFrame: () => {} } }
+                })
+            },
+            appendChild: (el: { parentElement: unknown }) => {
+                el.parentElement = body
+                appended.push(el)
+            }
+        }
+        return { body: body as unknown as HTMLElement, appended }
+    }
+
+    it("uses the document of its container, not the active window's", () => {
+        const own = fakeDocument()
+        const container = { ownerDocument: { body: own.body } }
+
+        new Tooltip(container as unknown as HTMLElement)
+
+        expect(own.appended).toHaveLength(1)
+    })
+
+    it('follows its container into another window', () => {
+        const main = fakeDocument()
+        const popout = fakeDocument()
+        const container = { ownerDocument: { body: main.body } }
+        const tooltip = new Tooltip(container as unknown as HTMLElement)
+
+        container.ownerDocument = { body: popout.body }
+        tooltip.show(1, 2, 'title')
+
+        expect(popout.appended).toEqual(main.appended)
     })
 })
