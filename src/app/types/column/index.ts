@@ -7,6 +7,8 @@ export {
     supportsReferenceLine,
     OVERLAY_SUPPORTED_TYPES,
     supportsOverlay,
+    supportsReverseYAxis,
+    overlayReversesYAxis,
     generateVisualizationId,
     DEFAULT_AGGREGATION_METHOD,
     AGGREGATION_METHOD_SUPPORTED_TYPES,

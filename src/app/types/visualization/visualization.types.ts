@@ -454,6 +454,8 @@ export interface ChartConfig extends VisualizationConfig {
      * absent = on)
      */
     breakLineAcrossGaps?: boolean
+    /** Draw the y-axis reversed, smallest value on top (range charts; absent = off) */
+    reverseYAxis?: boolean
 }
 
 /**

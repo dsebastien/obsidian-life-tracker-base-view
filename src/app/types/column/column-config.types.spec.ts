@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test'
 import {
     DEFAULT_TARGET_WARN_THRESHOLD,
     normalizeTargetConfig,
-    supportsTarget
+    overlayReversesYAxis,
+    supportsTarget,
+    type OverlayVisualizationConfig
 } from './column-config.types'
 import { TimeGranularity } from '../visualization/time-granularity.intf'
 import { VisualizationType } from '../visualization/visualization-type.intf'
@@ -77,5 +79,28 @@ describe('supportsTarget', () => {
         expect(supportsTarget(VisualizationType.Heatmap)).toBe(false)
         expect(supportsTarget(VisualizationType.PieChart)).toBe(false)
         expect(supportsTarget(VisualizationType.TagCloud)).toBe(false)
+    })
+})
+
+describe('overlayReversesYAxis', () => {
+    test('only a real true reverses a range chart', () => {
+        const type = VisualizationType.RangeChart
+        expect(overlayReversesYAxis({ visualizationType: type, reverseYAxis: true })).toBe(true)
+        expect(overlayReversesYAxis({ visualizationType: type })).toBe(false)
+        // A hand-edited .base file can hold any value
+        const stored: Pick<OverlayVisualizationConfig, 'visualizationType' | 'reverseYAxis'> = {
+            visualizationType: type
+        }
+        const handEdited = Object.assign(stored, { reverseYAxis: 'yes' })
+        expect(overlayReversesYAxis(handEdited)).toBe(false)
+    })
+
+    test('a flag left on another overlay type does nothing', () => {
+        expect(
+            overlayReversesYAxis({
+                visualizationType: VisualizationType.LineChart,
+                reverseYAxis: true
+            })
+        ).toBe(false)
     })
 })

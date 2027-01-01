@@ -24,7 +24,7 @@ You can find more details and background information here: https://www.knowii.ne
 
 - **Multiple visualizations per property**: add multiple visualization cards for the same property to compare different chart types or configurations side by side
 - **Overlay charts**: combine multiple properties on a single chart to visualize correlations (e.g., sleep vs mood, exercise vs energy), with option to hide individual property cards
-- **Range charts**: plot a start-to-end span per period from two properties — sleep from "To Bed" to "Wake Up", work hours, or any numeric range — with a clock-time axis that handles spans crossing midnight
+- **Range charts**: plot a start-to-end span per period from two properties — sleep from "To Bed" to "Wake Up", work hours, or any numeric range — with a clock-time axis that handles spans crossing midnight, and an option to reverse the axis so a night reads from bedtime down to wake-up
 - **X-axis source**: line, bar, and area charts can plot one point per note (labeled with the note name, in the view's sort order) instead of grouping by date — ideal for Bases of books, projects, or people. The axis leaves off a trailing type suffix (`2025-06-24 (Running Session)` reads `2025-06-24`), and its labels never overlap
 - **Date, one point per note**: plot every note at its own date, on an axis where distance is time, without grouping by period. Two runs on one day are two points, and a three-week break shows as a three-week gap
 - **Value format**: read durations as times. Seconds show as `m:ss` (a pace of 387 reads `6:27`), minutes as `h:mm` (95 minutes of sleep reads `1:35`), on the axis, in tooltips, records, reference lines and progress rings

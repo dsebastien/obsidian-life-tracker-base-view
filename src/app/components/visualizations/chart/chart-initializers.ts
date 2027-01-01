@@ -778,6 +778,10 @@ export function initRangeChart(
                 },
                 y: {
                     display: true,
+                    // Reversed, the smallest value is on top: a night reads
+                    // from bedtime down to wake-up. Ticks, bars, tooltips and
+                    // an explicit min/max stay in value space
+                    reverse: chartConfig.reverseYAxis === true,
                     grid: {
                         display: chartConfig.showGrid
                     },

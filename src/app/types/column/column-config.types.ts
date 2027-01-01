@@ -566,6 +566,11 @@ export interface OverlayVisualizationConfig {
     valueFormat?: ValueFormat
     /** Whether outliers may set the auto-scaled y-axis (default: they don't) */
     outliers?: OutlierMode
+    /**
+     * Draw the y-axis upside down, smallest value on top. Range charts only.
+     * Absent = off; only `true` is stored
+     */
+    reverseYAxis?: boolean
 }
 
 /**
@@ -604,6 +609,32 @@ export function isOverlayOnly(vizType: VisualizationType): boolean {
  */
 export function supportsOverlay(vizType: VisualizationType): boolean {
     return OVERLAY_SUPPORTED_TYPES.includes(vizType)
+}
+
+/**
+ * Visualization types whose y-axis can be reversed: on a range chart of clock
+ * times, a reversed axis reads top to bottom in time order, like a calendar
+ */
+export const REVERSE_Y_AXIS_SUPPORTED_TYPES: VisualizationType[] = [VisualizationType.RangeChart]
+
+/**
+ * Check if a visualization type supports a reversed y-axis
+ */
+export function supportsReverseYAxis(vizType: VisualizationType): boolean {
+    return REVERSE_Y_AXIS_SUPPORTED_TYPES.includes(vizType)
+}
+
+/**
+ * Whether an overlay draws its y-axis reversed. The config comes from a
+ * `.base` file that can be hand-edited: only a real `true` turns it on, and a
+ * flag left on an overlay of another type does nothing
+ */
+export function overlayReversesYAxis(
+    overlayConfig: Pick<OverlayVisualizationConfig, 'visualizationType' | 'reverseYAxis'>
+): boolean {
+    return (
+        supportsReverseYAxis(overlayConfig.visualizationType) && overlayConfig.reverseYAxis === true
+    )
 }
 
 /**

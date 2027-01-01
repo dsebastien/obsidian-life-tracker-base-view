@@ -71,6 +71,8 @@ from "Start" to "End", or any numeric spread.
   value is a time, the axis and tooltips read as clock times (`HH:mm`).
 - Spans that end "before" they start cross midnight and are drawn into the
   next day, so a 23:30 → 07:15 night renders as one continuous bar.
+- **Reverse y-axis** in the overlay editor puts the smallest value on top, so
+  a night reads from bedtime down to wake-up.
 
 ## Circular Charts
 

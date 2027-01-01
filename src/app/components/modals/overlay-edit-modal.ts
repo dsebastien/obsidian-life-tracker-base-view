@@ -8,6 +8,8 @@ import {
     VALUE_FORMAT_OPTIONS,
     DEFAULT_OUTLIER_MODE,
     OUTLIER_MODE_OPTIONS,
+    overlayReversesYAxis,
+    supportsReverseYAxis,
     type OutlierMode,
     type AggregationMethod,
     type ValueFormat,
@@ -38,6 +40,8 @@ export interface OverlayEditResult {
     valueFormat: ValueFormat | undefined
     /** Fit the auto scale to the bulk (undefined) or show all values (3.4.0) */
     outliers: OutlierMode | undefined
+    /** Reversed y-axis: `true`, or undefined when off. Range charts only */
+    reverseYAxis: true | undefined
 }
 
 /**
@@ -55,7 +59,8 @@ export function overlayUpdateFromEditResult(
         hideIndividualVisualizations: result.hideIndividualVisualizations,
         aggregationMethod: result.aggregationMethod,
         valueFormat: result.valueFormat,
-        outliers: result.outliers
+        outliers: result.outliers,
+        reverseYAxis: result.reverseYAxis
     }
 }
 
@@ -95,11 +100,13 @@ export class OverlayEditModal extends Modal {
     private aggregationMethod: AggregationMethod
     private valueFormat: ValueFormat
     private outliers: OutlierMode
+    private reverseYAxis: boolean
 
     // DOM elements
     private nameInputEl: HTMLInputElement | null = null
     private propertyListEl: HTMLElement | null = null
     private referenceLinesEl: HTMLElement | null = null
+    private reverseYAxisSectionEl: HTMLElement | null = null
     private saveBtn: HTMLButtonElement | null = null
     private errorEl: HTMLElement | null = null
 
@@ -122,6 +129,7 @@ export class OverlayEditModal extends Modal {
         this.aggregationMethod = overlayConfig.aggregationMethod ?? DEFAULT_AGGREGATION_METHOD
         this.valueFormat = overlayConfig.valueFormat ?? DEFAULT_VALUE_FORMAT
         this.outliers = overlayConfig.outliers ?? DEFAULT_OUTLIER_MODE
+        this.reverseYAxis = overlayReversesYAxis(overlayConfig)
 
         // Initialize reference lines from config
         this.referenceLines = new Map()
@@ -173,6 +181,9 @@ export class OverlayEditModal extends Modal {
 
         // Chart type section
         this.renderChartTypeSection(content)
+
+        // Reversed y-axis, range charts only
+        this.renderReverseYAxisSection(content)
 
         // Properties section
         this.renderPropertiesSection(content)
@@ -255,6 +266,7 @@ export class OverlayEditModal extends Modal {
                 this.refreshChartTypeButtons(typeGrid)
                 // A range chart constrains the property count (issue #81)
                 this.updateSaveButton()
+                this.updateReverseYAxisVisibility()
             })
         }
     }
@@ -287,6 +299,7 @@ export class OverlayEditModal extends Modal {
                 this.refreshChartTypeButtons(container)
                 // A range chart constrains the property count (issue #81)
                 this.updateSaveButton()
+                this.updateReverseYAxisVisibility()
             })
         }
     }
@@ -409,6 +422,48 @@ export class OverlayEditModal extends Modal {
         toggle.addEventListener('change', () => {
             this.hideIndividualVisualizations = toggle.checked
         })
+    }
+
+    /**
+     * Reversed y-axis toggle. Only range charts have it, so the section shows
+     * and hides with the chart type
+     */
+    private renderReverseYAxisSection(container: HTMLElement): void {
+        const section = container.createDiv({ cls: 'lt-overlay-edit-section' })
+        this.reverseYAxisSectionEl = section
+
+        const row = section.createDiv({ cls: 'lt-overlay-edit-toggle-row' })
+
+        const toggle = row.createEl('input', {
+            type: 'checkbox',
+            cls: 'lt-overlay-edit-toggle'
+        })
+        toggle.checked = this.reverseYAxis
+        toggle.id = 'overlay-reverse-y-axis'
+
+        const labelContainer = row.createDiv({ cls: 'lt-overlay-edit-toggle-label-container' })
+        labelContainer.createEl('label', {
+            cls: 'lt-overlay-edit-toggle-label',
+            text: 'Reverse y-axis',
+            attr: { for: 'overlay-reverse-y-axis' }
+        })
+        labelContainer.createDiv({
+            cls: 'lt-overlay-edit-toggle-description',
+            text: 'Put the smallest value on top, so a night reads from bedtime down to wake-up.'
+        })
+
+        toggle.addEventListener('change', () => {
+            this.reverseYAxis = toggle.checked
+        })
+
+        this.updateReverseYAxisVisibility()
+    }
+
+    private updateReverseYAxisVisibility(): void {
+        this.reverseYAxisSectionEl?.toggleClass(
+            'lt-hidden',
+            !supportsReverseYAxis(this.visualizationType)
+        )
     }
 
     private renderAggregationMethodSection(container: HTMLElement): void {
@@ -658,7 +713,11 @@ export class OverlayEditModal extends Modal {
                     ? undefined
                     : this.aggregationMethod,
             valueFormat: this.valueFormat === DEFAULT_VALUE_FORMAT ? undefined : this.valueFormat,
-            outliers: this.outliers === DEFAULT_OUTLIER_MODE ? undefined : this.outliers
+            outliers: this.outliers === DEFAULT_OUTLIER_MODE ? undefined : this.outliers,
+            // Off is the default and only range charts have the option: store
+            // only `true`, and clear it when the type changes away
+            reverseYAxis:
+                this.reverseYAxis && supportsReverseYAxis(this.visualizationType) ? true : undefined
         }
 
         this.callbacks.onSave(result)

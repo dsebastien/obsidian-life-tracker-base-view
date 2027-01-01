@@ -11,6 +11,7 @@ import type { LifeTrackerPlugin } from '../plugin'
 import {
     DEFAULT_BATCH_FILTER_MODE,
     VisualizationType,
+    overlayReversesYAxis,
     TimeFrame,
     TIME_FRAME_OPTIONS,
     TimeGranularity,
@@ -1337,6 +1338,9 @@ export class LifeTrackerView extends BasesView implements FileProvider {
         // chart has one dataset whose start/end names live in the tooltip, so
         // its legend stays off (issue #81)
         chartConfig.showLegend = !isRangeChart
+
+        // Only range charts can reverse their y-axis
+        chartConfig.reverseYAxis = overlayReversesYAxis(overlayConfig)
 
         // Create chart visualization with overlay reference lines
         const visualization = new ChartVisualization(

@@ -186,6 +186,7 @@ Stored in view config under `overlayConfigs` key as `Record<OverlayId, OverlayVi
 | `aggregationMethod`            | `average` (default) \| `sum`                              |
 | `valueFormat`                  | Same values as per-column config (3.4.0)                  |
 | `outliers`                     | Same values as per-column config (3.4.0)                  |
+| `reverseYAxis`                 | `true` = y-axis reversed, range charts only; absent = off |
 
 ## Scale Presets
 
