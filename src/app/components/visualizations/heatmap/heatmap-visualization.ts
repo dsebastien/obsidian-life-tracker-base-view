@@ -61,10 +61,14 @@ import {
 } from '../../../../utils'
 
 /** Whether both hold a cell for the same periods (cells are in date order) */
-function hasSamePeriods(a: HeatmapData, b: HeatmapData): boolean {
+function hasSamePeriods(a: HeatmapData, b: HeatmapData, checkPlaceholders = false): boolean {
     return (
         a.cells.length === b.cells.length &&
-        a.cells.every((cell, i) => cell.date.getTime() === b.cells[i]?.date.getTime())
+        a.cells.every((cell, i) => {
+            const next = b.cells[i]
+            if (cell.date.getTime() !== next?.date.getTime()) return false
+            return !checkPlaceholders || (cell.value === null) === (next.value === null)
+        })
     )
 }
 
@@ -396,39 +400,28 @@ export class HeatmapVisualization extends BaseVisualization {
         this.renderRecordInfo(data, true)
     }
 
-    /**
-     * Check if we can update cells in place without re-rendering the entire grid
-     * Returns false if date range changed (which would require structural changes)
-     */
+    /** An in-place update can only patch cells already in the grid. */
     private canUpdateInPlace(newData: HeatmapData): boolean {
         if (!this.heatmapData) return false
 
-        // For daily granularity, check if the week range is the same
-        // For weekly granularity, check if the weeks with a note are the same
-        // For monthly/quarterly/yearly, check if the year range is the same
-        const oldMin = this.heatmapData.minDate
-        const oldMax = this.heatmapData.maxDate
-        const newMin = newData.minDate
-        const newMax = newData.maxDate
-
+        const { minDate, maxDate } = this.heatmapData
         switch (this.heatmapConfig.granularity) {
             case TimeGranularity.Daily:
-                // Check if min/max stay within the same rendered week columns
-                return isSameWeek(oldMin, newMin) && isSameWeek(oldMax, newMax)
-            case TimeGranularity.Weekly:
-                // Only weeks with a note have a cell, so the range says nothing:
-                // a week can gain its first value inside it
-                return hasSamePeriods(this.heatmapData, newData)
+                return isSameWeek(minDate, newData.minDate) && isSameWeek(maxDate, newData.maxDate)
             case TimeGranularity.Monthly:
-            case TimeGranularity.Quarterly:
-                // Check if within same year range
-                return isSameYear(oldMin, newMin) && isSameYear(oldMax, newMax)
-            case TimeGranularity.Yearly:
-                // For yearly, only re-render if years changed
+                // Every year has a row. With empty values hidden, months without
+                // a value are placeholders and cannot be patched in place.
                 return (
-                    oldMin.getFullYear() === newMin.getFullYear() &&
-                    oldMax.getFullYear() === newMax.getFullYear()
+                    isSameYear(minDate, newData.minDate) &&
+                    isSameYear(maxDate, newData.maxDate) &&
+                    (this.heatmapConfig.showEmptyValues ||
+                        hasSamePeriods(this.heatmapData, newData, true))
                 )
+            case TimeGranularity.Weekly:
+            case TimeGranularity.Quarterly:
+            case TimeGranularity.Yearly:
+                // Only periods with a note have a cell, even inside the range.
+                return hasSamePeriods(this.heatmapData, newData)
             default:
                 return false
         }

@@ -197,7 +197,7 @@ describe('heatmap legend', () => {
     })
 })
 
-describe('heatmap live week range updates (issue #223)', () => {
+describe('heatmap live period updates (issues #223 and #226)', () => {
     function noteOn(
         year: number,
         monthIndex: number,
@@ -317,6 +317,60 @@ describe('heatmap live week range updates (issue #223)', () => {
         const grid = card['gridEl']
         card.update([first, middle, last, noteOn(2026, 10, 23, 5)])
         expect(card['gridEl']).toBe(grid)
+    })
+
+    test.each([TimeGranularity.Monthly, TimeGranularity.Quarterly, TimeGranularity.Yearly])(
+        'a %s grid follows periods that gain or lose a value inside the same range',
+        (granularity) => {
+            const { card, drawnDates } = recordedCard(false)
+            card['heatmapConfig'].granularity = granularity
+            const first = noteOn(2024, 0, 3)
+            const last = noteOn(2026, 0, 3)
+            const yearly = granularity === TimeGranularity.Yearly
+            const middle = yearly ? noteOn(2025, 0, 3) : noteOn(2024, 3, 3)
+            const date = yearly ? '2025-01-01' : '2024-04-01'
+            card.render([first, last])
+            expect(drawnDates()).not.toContain(date)
+
+            card.update([first, middle, last])
+            expect(drawnDates()).toEqual(['2024-01-01', date, '2026-01-01'])
+
+            const grid = card['gridEl']
+            card.update([first, { ...middle, numericValue: 5 }, last])
+            expect(card['gridEl']).toBe(grid)
+
+            card.update([first, last])
+            expect(drawnDates()).not.toContain(date)
+
+            // The note extends the view before the property gets a value.
+            card.setViewDateRange({ minDate: new Date(2024, 0, 3), maxDate: new Date(2027, 0, 3) })
+            card.update([first, last])
+            card.update([first, last, noteOn(2027, 0, 3)])
+            expect(drawnDates()).toContain('2027-01-01')
+        }
+    )
+
+    test('with empty values shown only the monthly grid already has a cell for April', () => {
+        for (const granularity of [TimeGranularity.Monthly, TimeGranularity.Quarterly]) {
+            const { card, drawnDates } = recordedCard(true)
+            card['heatmapConfig'].granularity = granularity
+            const first = noteOn(2026, 0, 3)
+            card.render([first])
+            const grid = card['gridEl']
+            card.update([first, noteOn(2026, 3, 3)])
+            expect(drawnDates()).toContain('2026-04-01')
+            if (granularity === TimeGranularity.Monthly) expect(card['gridEl']).toBe(grid)
+        }
+    })
+
+    test('a month with no numeric value changes from a placeholder to a cell', () => {
+        const { card, drawnDates } = recordedCard(false)
+        card['heatmapConfig'].granularity = TimeGranularity.Monthly
+        const april = noteOn(2026, 3, 3)
+        card.render([{ ...april, numericValue: null, listValues: ['pending'] }])
+        expect(drawnDates()).toEqual([])
+        card.update([april])
+        expect(drawnDates()).toEqual(['2026-04-01'])
     })
 
     test('a note in a new week keeps the scroll position and announces a record', () => {
