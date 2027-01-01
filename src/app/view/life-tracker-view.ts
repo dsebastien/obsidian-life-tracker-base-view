@@ -105,7 +105,8 @@ import {
 import {
     OverlayEditModal,
     overlayUpdateFromEditResult,
-    type EditableProperty
+    type EditableProperty,
+    type OverlayEditCallbacks
 } from '../components/modals/overlay-edit-modal'
 import { QuickAddModal } from '../components/modals/quick-add-modal'
 
@@ -1775,8 +1776,13 @@ export class LifeTrackerView extends BasesView implements FileProvider {
             })
         }
 
+        // A range chart of clock times stores its reference lines in hours:
+        // the modal shows them as times when that is what the card draws
+        const shown = this.visualizations.get(overlayConfig.id)?.visualization
+        const rangeTimeMode = shown instanceof ChartVisualization && shown.showsRangeTimeMode()
+
         // Open the overlay edit modal
-        new OverlayEditModal(this.plugin, overlayConfig, availableProperties, {
+        const callbacks: OverlayEditCallbacks = {
             onSave: (result) => {
                 // Update the overlay config with new values
                 this.columnConfigService.updateOverlayConfig(
@@ -1795,7 +1801,14 @@ export class LifeTrackerView extends BasesView implements FileProvider {
                 this.forceFullRender = true
                 this.onDataUpdated()
             }
-        }).open()
+        }
+        new OverlayEditModal(
+            this.plugin,
+            overlayConfig,
+            availableProperties,
+            callbacks,
+            rangeTimeMode
+        ).open()
     }
 
     /**

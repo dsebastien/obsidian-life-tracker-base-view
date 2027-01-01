@@ -181,7 +181,7 @@ Stored in view config under `overlayConfigs` key as `Record<OverlayId, OverlayVi
 | `configuredAt`                 | Timestamp                                                 |
 | `scale`                        | Optional {min, max} for Y-axis                            |
 | `colorScheme`                  | Optional color scheme                                     |
-| `referenceLines`               | Optional per-property reference line configs              |
+| `referenceLines`               | Per-property reference lines (range: hours in time mode)  |
 | `hideIndividualVisualizations` | Hide individual property cards when true (default: false) |
 | `aggregationMethod`            | `average` (default) \| `sum`                              |
 | `valueFormat`                  | Same values as per-column config (3.4.0)                  |

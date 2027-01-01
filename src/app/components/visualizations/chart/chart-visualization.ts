@@ -49,7 +49,7 @@ import {
     gapBreaksFor
 } from '../../../services/series-gaps.utils'
 import { withoutOutliers } from '../../../services/outlier.utils'
-import { buildCartesianReferenceLines } from './reference-lines.utils'
+import { buildCartesianReferenceLines, buildRangeReferenceLines } from './reference-lines.utils'
 import { missingDateAriaLabel, missingDateText, trendWindowLabel } from './chart-format.utils'
 import {
     computeRecord,
@@ -579,6 +579,14 @@ export class ChartVisualization extends BaseVisualization {
     }
 
     /**
+     * Whether this card shows a range chart in time mode, so the overlay
+     * editor can show its reference line values as clock times
+     */
+    showsRangeTimeMode(): boolean {
+        return this.rangeChartData?.timeMode === true
+    }
+
+    /**
      * Initialize Chart.js
      */
     private async initChart(): Promise<void> {
@@ -625,7 +633,12 @@ export class ChartVisualization extends BaseVisualization {
                     ctx,
                     this.rangeChartData,
                     this.chartConfig,
-                    (elements) => this.handleRangeChartClick(elements)
+                    (elements) => this.handleRangeChartClick(elements),
+                    buildRangeReferenceLines(
+                        this.chartConfig,
+                        this.overlayReferenceLines,
+                        this.rangeChartData
+                    )
                 )
             } else if (this.isPieType() && this.pieChartData) {
                 this.chart = initPieChart(

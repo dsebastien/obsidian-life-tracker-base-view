@@ -317,6 +317,10 @@ Leave a key out to keep its default. An unknown value is ignored. Overlays
 one continuous line. A range chart overlay also accepts `reverseYAxis: true`,
 which puts the smallest value at the top of the y-axis (absent: off).
 
+On a range chart overlay, a reference line's `value` is in the chart's own
+unit: hours when the chart shows clock times (`7.5` is 7:30), the plain number
+otherwise.
+
 `displayName` is written on every card automatically, and the card doesn't
 show it. To name a card, set `title` (or use **Card title…**).
 

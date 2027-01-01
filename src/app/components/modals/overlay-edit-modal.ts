@@ -17,6 +17,7 @@ import {
     type ReferenceLineConfig
 } from '../../types'
 import { ConfirmModal } from './confirm-modal'
+import { formatHoursAsTime, parseRangeReferenceInput } from '../../services/range-aggregation.utils'
 
 /**
  * Property info for selection
@@ -64,6 +65,12 @@ export function overlayUpdateFromEditResult(
     }
 }
 
+/** A reference line value typed as a number; null when it is not one */
+function parseReferenceNumber(raw: string): number | null {
+    const value = parseFloat(raw)
+    return isNaN(value) ? null : value
+}
+
 /**
  * Callbacks for the overlay edit modal
  */
@@ -90,6 +97,8 @@ export class OverlayEditModal extends Modal {
     private overlayConfig: OverlayVisualizationConfig
     private availableProperties: EditableProperty[]
     private callbacks: OverlayEditCallbacks
+    /** Whether the overlay is shown as a range chart of clock times */
+    private rangeTimeMode: boolean
 
     // Edit state
     private displayName: string
@@ -107,6 +116,7 @@ export class OverlayEditModal extends Modal {
     private propertyListEl: HTMLElement | null = null
     private referenceLinesEl: HTMLElement | null = null
     private reverseYAxisSectionEl: HTMLElement | null = null
+    private referenceLinesHintEl: HTMLElement | null = null
     private saveBtn: HTMLButtonElement | null = null
     private errorEl: HTMLElement | null = null
 
@@ -114,9 +124,15 @@ export class OverlayEditModal extends Modal {
         plugin: LifeTrackerPlugin,
         overlayConfig: OverlayVisualizationConfig,
         availableProperties: EditableProperty[],
-        callbacks: OverlayEditCallbacks
+        callbacks: OverlayEditCallbacks,
+        /**
+         * Whether the overlay is currently drawn as a range chart in time
+         * mode: its reference line values are hours and read as clock times
+         */
+        rangeTimeMode = false
     ) {
         super(plugin.app)
+        this.rangeTimeMode = rangeTimeMode
         this.overlayConfig = overlayConfig
         this.availableProperties = availableProperties
         this.callbacks = callbacks
@@ -267,6 +283,8 @@ export class OverlayEditModal extends Modal {
                 // A range chart constrains the property count (issue #81)
                 this.updateSaveButton()
                 this.updateReverseYAxisVisibility()
+                // ... and takes its reference line values as clock times
+                this.renderReferenceLinesList()
             })
         }
     }
@@ -300,6 +318,8 @@ export class OverlayEditModal extends Modal {
                 // A range chart constrains the property count (issue #81)
                 this.updateSaveButton()
                 this.updateReverseYAxisVisibility()
+                // ... and takes its reference line values as clock times
+                this.renderReferenceLinesList()
             })
         }
     }
@@ -610,10 +630,7 @@ export class OverlayEditModal extends Modal {
             cls: 'lt-overlay-edit-label',
             text: 'Reference lines (optional)'
         })
-        section.createSpan({
-            cls: 'lt-overlay-edit-label-hint',
-            text: 'Set target values for each property'
-        })
+        this.referenceLinesHintEl = section.createSpan({ cls: 'lt-overlay-edit-label-hint' })
 
         this.referenceLinesEl = section.createDiv({ cls: 'lt-overlay-edit-reflines-list' })
         this.renderReferenceLinesList()
@@ -622,6 +639,16 @@ export class OverlayEditModal extends Modal {
     private renderReferenceLinesList(): void {
         if (!this.referenceLinesEl) return
         this.referenceLinesEl.empty()
+
+        // A range chart reads its values as clock times or numbers: the line
+        // of the start property is drawn among the starts, the end's among
+        // the ends
+        const isRangeChart = this.visualizationType === VisualizationType.RangeChart
+        if (this.referenceLinesHintEl) {
+            this.referenceLinesHintEl.textContent = isRangeChart
+                ? 'Set a target for the start and the end'
+                : 'Set target values for each property'
+        }
 
         if (this.selectedPropertyIds.size === 0) {
             this.referenceLinesEl.createDiv({
@@ -651,20 +678,30 @@ export class OverlayEditModal extends Modal {
             })
             toggle.checked = refLine?.enabled ?? false
 
-            // Value input
+            // Value input: a number, or on a range chart a clock time too.
+            // Stored hours read back as a time only when the chart shows times
+            const stored = refLine?.value
+            const storedValue =
+                typeof stored !== 'number'
+                    ? ''
+                    : isRangeChart && this.rangeTimeMode
+                      ? formatHoursAsTime(stored)
+                      : stored.toString()
             const valueInput = row.createEl('input', {
-                type: 'number',
+                type: isRangeChart ? 'text' : 'number',
                 cls: 'lt-overlay-edit-refline-input',
-                placeholder: 'Value',
-                value: refLine?.value?.toString() ?? ''
+                placeholder: isRangeChart ? '7:30 or a number' : 'Value',
+                value: storedValue
             })
             valueInput.disabled = !toggle.checked
 
             // Update handler
             const updateRefLine = (): void => {
                 if (toggle.checked) {
-                    const value = parseFloat(valueInput.value)
-                    if (!isNaN(value)) {
+                    const value = isRangeChart
+                        ? parseRangeReferenceInput(valueInput.value)
+                        : parseReferenceNumber(valueInput.value)
+                    if (value !== null) {
                         this.referenceLines.set(propId, {
                             enabled: true,
                             value,
