@@ -1001,6 +1001,13 @@ export class LifeTrackerView extends BasesView implements FileProvider {
             this.cacheService.setDataPoints(viz.propertyId, dataPoints)
             viz.visualization.setViewDateRange(this.viewDateRange)
             viz.visualization.update(dataPoints)
+
+            // update() redraws the card from scratch, which removes the drag
+            // handle attached at render time: put it back (issue #231)
+            this.dragController?.attachHandle(viz.visualization.getCardElement(), {
+                kind: 'property',
+                id: viz.propertyId
+            })
         }
     }
 

@@ -298,6 +298,31 @@ describe('an open base follows its property definitions (issue #193)', () => {
             expect(view['visualizations'].get('heatmap')).toBe(card)
         })
 
+        test('keeps the drag handle on the cards redrawn for changed notes (issue #231)', async () => {
+            const { plugin } = await createPlugin([ratingDefinition(null)])
+            const { view } = openBase(plugin, ['home'])
+            const attached: Array<{ el: unknown; item: unknown }> = []
+            view['dragController'] = {
+                attachHandle: (el: HTMLElement, item: unknown) => {
+                    attached.push({ el, item })
+                    return el
+                },
+                destroy: () => undefined
+            }
+
+            view.data = {
+                data: [{ file: { path: '2026-11-01.md' }, getValue: () => 'office' }]
+            } as never
+            view.onDataUpdated()
+
+            const lineCard = view['visualizations'].get('line')!.visualization['containerEl']
+            const heatmapCard = view['visualizations'].get('heatmap')!.visualization['containerEl']
+            expect(attached).toHaveLength(2)
+            expect(attached[0]?.el).toBe(lineCard)
+            expect(attached[1]?.el).toBe(heatmapCard)
+            expect(attached[0]?.item).toEqual({ kind: 'property', id: propertyId })
+        })
+
         test('stays when only the notes change', async () => {
             const { plugin } = await createPlugin([ratingDefinition({ home: 1, office: 2 })])
             const { view, legend, tooltips } = openBase(plugin, ['home'], {
