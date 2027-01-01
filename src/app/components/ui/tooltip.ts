@@ -9,22 +9,29 @@ import type { EmojiMapping, ValueFormat, ValueMapping } from '../../types'
 
 /**
  * Shared tooltip component for visualizations
- * Tooltip is appended to activeDocument.body to ensure correct fixed positioning
+ * Tooltip is appended to the body of the container's document to ensure correct fixed positioning
  */
 export class Tooltip {
     private el: HTMLElement
     private visible = false
 
-    constructor(_container: HTMLElement) {
-        // Create tooltip in activeDocument.body to avoid positioning issues
-        // with parent containers that have transforms or overflow
-        this.el = activeDocument.body.createDiv({ cls: 'lt-tooltip' })
+    constructor(private readonly container: HTMLElement) {
+        // Create tooltip in the body to avoid positioning issues with parent
+        // containers that have transforms or overflow. Not activeDocument: a
+        // rebuild can run while another window (settings) is the active one.
+        this.el = container.ownerDocument.body.createDiv({ cls: 'lt-tooltip' })
     }
 
     /**
      * Show tooltip at position with content
      */
     show(x: number, y: number, title: string, value?: string, subtitle?: string): void {
+        // The view may have moved to or from a popout window since creation
+        const body = this.container.ownerDocument.body
+        if (this.el.parentElement !== body) {
+            body.appendChild(this.el)
+        }
+
         this.el.empty()
 
         if (title) {
@@ -48,7 +55,8 @@ export class Tooltip {
         this.visible = true
 
         // Adjust position if tooltip goes off screen
-        window.requestAnimationFrame(() => {
+        const view = this.el.ownerDocument.defaultView ?? window
+        view.requestAnimationFrame(() => {
             this.adjustPosition()
         })
     }
@@ -80,8 +88,9 @@ export class Tooltip {
      */
     private adjustPosition(): void {
         const rect = this.el.getBoundingClientRect()
-        const viewportWidth = window.innerWidth
-        const viewportHeight = window.innerHeight
+        const view = this.el.ownerDocument.defaultView ?? window
+        const viewportWidth = view.innerWidth
+        const viewportHeight = view.innerHeight
 
         // Check right edge
         if (rect.right > viewportWidth) {
