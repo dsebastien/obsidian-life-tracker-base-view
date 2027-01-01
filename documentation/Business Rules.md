@@ -136,7 +136,7 @@ When the "Capture properties" command is invoked from a custom base view (Life T
 - A period missing either side yields no bar, never a made-up value; a period with several entries uses the first parseable value per side
 - Per-period aggregation options (average/sum), reference lines, targets, and legends do not apply to range charts
 - CSV export writes the formatted clock times in time mode — it serializes what the chart displays
-- `reverseYAxis: true` on the overlay (edit modal "Reverse y-axis", shown only for the range chart type; default off, absent = off, only `true` is stored) draws the y-axis reversed, smallest value on top: a night reads from bedtime down to wake-up, in time order. It is Chart.js `scales.y.reverse` and only flips the pixel mapping: values, midnight handling, ticks, tooltips, an explicit scale `min`/`max` and the CSV export are unchanged
+- `reverseYAxis: true` on the overlay (edit modal "Reverse y-axis", shown only for the range chart type; default off, absent = off, only `true` is stored) draws the y-axis reversed, smallest value on top: a night reads from bedtime down to wake-up, in time order. It is Chart.js `scales.y.reverse` and only flips the pixel mapping: values, midnight handling, tooltips, an explicit scale `min`/`max` and the CSV export are unchanged. When the card has no room for a label at every hour, Chart.js labels every n-th one counted from the bottom of the axis, so the reversed axis can label other hours
 - Only a real `true` on a range chart reverses the axis (`overlayReversesYAxis`): a hand-edited non-boolean, or a flag left on a line, bar or area overlay, does nothing. Saving the overlay with another chart type clears the flag
 
 ## Card Pinning
