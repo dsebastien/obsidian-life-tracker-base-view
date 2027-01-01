@@ -39,7 +39,7 @@ import {
     movedBeyondLongPress,
     tapAgainHint
 } from './heatmap-interaction'
-import { parseISO, isSameDay, isSameMonth, isSameYear, format as formatDate } from 'date-fns'
+import { parseISO, isSameDay, isSameYear, format as formatDate } from 'date-fns'
 import {
     computeRecord,
     formatRecordValue,
@@ -55,6 +55,7 @@ import {
     formatDateISO,
     getEventElement,
     isDiscreteHeatmapScheme,
+    isSameWeek,
     formatValue,
     setCssProps
 } from '../../../../utils'
@@ -402,8 +403,8 @@ export class HeatmapVisualization extends BaseVisualization {
         switch (this.heatmapConfig.granularity) {
             case TimeGranularity.Daily:
             case TimeGranularity.Weekly:
-                // Check if min/max are within same week range
-                return isSameMonth(oldMin, newMin) && isSameMonth(oldMax, newMax)
+                // Check if min/max stay within the same rendered week columns
+                return isSameWeek(oldMin, newMin) && isSameWeek(oldMax, newMax)
             case TimeGranularity.Monthly:
             case TimeGranularity.Quarterly:
                 // Check if within same year range

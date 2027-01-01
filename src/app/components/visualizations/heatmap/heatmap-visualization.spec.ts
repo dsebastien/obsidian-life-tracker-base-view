@@ -194,3 +194,74 @@ describe('heatmap legend', () => {
         expect(legend(mapping, { valueMapping })).toEqual(['home', 'weekend / vacation', '3'])
     })
 })
+
+describe('heatmap live week range updates (issue #223)', () => {
+    function noteOn(year: number, monthIndex: number, day: number, value = 1): VisualizationDataPoint {
+        return {
+            filePath: `note-${year}-${monthIndex + 1}-${day}.md`,
+            dateAnchor: {
+                date: new Date(year, monthIndex, day),
+                source: { type: 'filename', pattern: 'YYYY-MM-DD' },
+                confidence: 'high'
+            },
+            numericValue: value,
+            booleanValue: null,
+            displayLabel: null,
+            listValues: []
+        }
+    }
+
+    function recordedCard(showEmptyValues: boolean) {
+        const cells: DOMStringMap[] = []
+        const makeEl = (dataset: DOMStringMap = {}, isRoot = false): HTMLElement =>
+            anyElement({
+                createDiv: () => {
+                    const next: DOMStringMap = {}
+                    cells.push(next)
+                    return makeEl(next)
+                },
+                createSpan: () => makeEl({}),
+                ...(isRoot ? { empty: () => { cells.length = 0 } } : {}),
+                dataset
+            })
+        const card = createCard({}, {}, makeEl({}, true))
+        card['heatmapConfig'].showEmptyValues = showEmptyValues
+        return {
+            card,
+            drawnDates: () => cells.map((d) => d['date']).filter((d): d is string => Boolean(d))
+        }
+    }
+
+    test('draws a new week column at the end and at the start of the range without reopening', () => {
+        const { card, drawnDates } = recordedCard(true)
+        const baseNotes = [noteOn(2026, 10, 2), noteOn(2026, 10, 8)] // Mon 2 Nov - Sun 8 Nov 2026
+        card.render(baseNotes)
+        const initialDates = drawnDates()
+        expect(initialDates).toContain('2026-11-02')
+        expect(initialDates).toContain('2026-11-08')
+        expect(initialDates).not.toContain('2026-11-09')
+        expect(initialDates).not.toContain('2026-11-01')
+
+        // New day in the following week (same month: November)
+        card.update([...baseNotes, noteOn(2026, 10, 9)])
+        expect(drawnDates()).toContain('2026-11-09')
+
+        // New day in the previous week (Sun 1 Nov, before Mon 2 Nov)
+        card.update([noteOn(2026, 10, 1), ...baseNotes, noteOn(2026, 10, 9)])
+        expect(drawnDates()).toContain('2026-11-01')
+        expect(drawnDates()).toContain('2026-11-09')
+    })
+
+    test('draws a new week day when empty values are hidden', () => {
+        const { card, drawnDates } = recordedCard(false)
+        const baseNotes = [noteOn(2026, 10, 2), noteOn(2026, 10, 8)]
+        card.render(baseNotes)
+        expect(drawnDates()).not.toContain('2026-11-09')
+
+        card.update([...baseNotes, noteOn(2026, 10, 9)])
+        expect(drawnDates()).toContain('2026-11-09')
+
+        card.update([noteOn(2026, 10, 1), ...baseNotes, noteOn(2026, 10, 9)])
+        expect(drawnDates()).toContain('2026-11-01')
+    })
+})
