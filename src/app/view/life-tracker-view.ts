@@ -2713,6 +2713,7 @@ export class LifeTrackerView extends BasesView implements FileProvider {
                 this.applyAnimationDuration()
                 break
 
+            case 'week-start-changed':
             case 'property-definitions-changed':
                 // Clear cache and refresh - property definitions include value mappings
                 // which affect how data is aggregated for visualizations.
@@ -2720,6 +2721,8 @@ export class LifeTrackerView extends BasesView implements FileProvider {
                 // value emojis #22) that leave the data identical; the
                 // incremental path ignores config changes, so force the full
                 // path or the change would not appear until the next reload.
+                // The week start is baked into the cards too; new cards also
+                // never announce the best value of another week (issue #227).
                 this.cacheService.clearAll()
                 this.forceFullRender = true
                 this.onDataUpdated()

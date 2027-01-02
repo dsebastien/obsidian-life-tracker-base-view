@@ -3,6 +3,8 @@ import type { SettingDefinitionItem } from 'obsidian'
 import { LifeTrackerPlugin } from '../plugin'
 import { LifeTrackerPluginSettingTab } from './settings-tab'
 import type { SectionPage } from './section-page'
+import { DEFAULT_SETTINGS, type SettingsChangeInfo } from '../types'
+import { setWeekStartDay } from '../../utils'
 
 /** A tab whose `update()` and open pages' `display()` only count calls */
 function createTab() {
@@ -47,5 +49,26 @@ describe('refreshFromSettings', () => {
         tab.refreshFromSettings()
 
         expect(calls).toEqual({ update: 1, draws: 1 })
+    })
+})
+
+describe('first day of the week', () => {
+    test('tells the views, unless the day is already set', async () => {
+        const { tab } = createTab()
+        tab.plugin.settings = structuredClone(DEFAULT_SETTINGS) // Monday
+        tab.plugin.saveData = () => Promise.resolve()
+        const changes: SettingsChangeInfo[] = []
+        tab.plugin.onSettingsChange((_settings, info) => changes.push(info))
+        try {
+            await tab.setControlValue('weekStartsOn', '1')
+            expect(changes).toEqual([])
+
+            await tab.setControlValue('weekStartsOn', '0')
+            expect(tab.plugin.settings.weekStartsOn).toBe(0)
+            expect(changes).toEqual([{ type: 'week-start-changed' }])
+        } finally {
+            // Module state: back to the default
+            setWeekStartDay(1)
+        }
     })
 })

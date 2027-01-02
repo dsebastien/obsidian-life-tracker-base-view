@@ -1,4 +1,14 @@
-import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test'
+import {
+    afterAll,
+    afterEach,
+    beforeAll,
+    describe,
+    expect,
+    setSystemTime,
+    spyOn,
+    test
+} from 'bun:test'
+import * as obsidian from 'obsidian'
 import type { BasesPropertyId, QueryController } from 'obsidian'
 import { LifeTrackerView } from './life-tracker-view'
 import { COLUMN_CONFIGS_KEY, OVERLAY_CONFIGS_KEY } from './column-config.service'
@@ -7,6 +17,8 @@ import { ChartLoaderService } from '../services/chart-loader.service'
 import { ChartVisualization } from '../components/visualizations/chart/chart-visualization'
 import { HeatmapVisualization } from '../components/visualizations/heatmap/heatmap-visualization'
 import {
+    TimeFrame,
+    TimeGranularity,
     VisualizationType,
     createDefaultPropertyDefinition,
     type DiscreteHeatmapColorScheme,
@@ -70,8 +82,13 @@ function openBase(
     ratings: string[],
     {
         withOverlay = false,
-        heatmapColors
-    }: { withOverlay?: boolean; heatmapColors?: DiscreteHeatmapColorScheme } = {}
+        heatmapColors,
+        config = {}
+    }: {
+        withOverlay?: boolean
+        heatmapColors?: DiscreteHeatmapColorScheme
+        config?: Record<string, unknown>
+    } = {}
 ) {
     const classes = new Map<string, boolean>()
     const created: CreatedNode[] = []
@@ -114,7 +131,8 @@ function openBase(
                       }
                   }
               }
-            : {})
+            : {}),
+        ...config
     }
     view.config = {
         get: (key: string) => stored[key],
@@ -536,5 +554,83 @@ describe('an open base follows its property definitions (issue #193)', () => {
             expect(view['visualizations'].get('heatmap')).toBe(card)
             expect(card?.visualization['animationDuration']).toBe(1234)
         })
+    })
+})
+
+describe('an open base follows the first day of the week (issue #227)', () => {
+    let restoreDom = (): void => undefined
+    const loader = spyOn(ChartLoaderService, 'getChartJs')
+    beforeAll(() => {
+        restoreDom = installDomStandIns()
+        loader.mockResolvedValue(chartJsStandIn)
+    })
+    afterAll(() => {
+        loader.mockRestore()
+        restoreDom()
+    })
+    // The week start is module state: back to the default
+    afterEach(async () => {
+        setSystemTime()
+        await createPlugin([])
+    })
+
+    const startOnSunday = (plugin: LifeTrackerPlugin): Promise<void> =>
+        plugin.updateSettings(
+            (draft) => {
+                draft.weekStartsOn = 0
+            },
+            { type: 'week-start-changed' }
+        )
+
+    /** The grid and the cells of the heatmap that is drawn now */
+    function drawnHeatmap(view: OpenView) {
+        const heatmap = view['visualizations'].get('heatmap')!.visualization as HeatmapVisualization
+        return { grid: heatmap['emptyDays'], cells: heatmap.getExportData() }
+    }
+
+    test.each([TimeGranularity.Daily, TimeGranularity.Weekly])(
+        'a %s heatmap shows what a new view shows',
+        async (granularity) => {
+            const { plugin } = await createPlugin([])
+            // Sun 1 Nov 2026 and Mon 2 Nov
+            const open = (): OpenView =>
+                openBase(plugin, ['1', '2'], { config: { granularity } }).view
+            const view = open()
+            const before = drawnHeatmap(view)
+
+            await startOnSunday(plugin)
+
+            expect(drawnHeatmap(view)).toEqual(drawnHeatmap(open()))
+            expect(drawnHeatmap(view)).not.toEqual(before)
+        }
+    )
+
+    test('"this week" takes the right notes, without a notice of a new record', async () => {
+        setSystemTime(new Date(2026, 10, 1, 12)) // Sunday
+        const { plugin } = await createPlugin([
+            { ...ratingDefinition(null), type: 'number', polarity: 'higher-is-better' }
+        ])
+        const notice = spyOn(obsidian, 'Notice').mockImplementation((() => anyElement()) as never)
+        try {
+            // The week of Monday ends today, the week of Sunday starts today
+            const { view } = openBase(plugin, ['227', '228', '229'], {
+                config: { timeFrame: TimeFrame.ThisWeek }
+            })
+            const ratings = (): unknown[][] =>
+                [...view['visualizations'].values()].map(({ visualization }) =>
+                    visualization.getExportData()!.rows.map(([, rating]) => rating)
+                )
+            expect(ratings()).toEqual([[227], [227]])
+
+            await startOnSunday(plugin)
+
+            expect(ratings()).toEqual([
+                [227, 228, 229],
+                [227, 228, 229]
+            ])
+            expect(notice).not.toHaveBeenCalled()
+        } finally {
+            notice.mockRestore()
+        }
     })
 })

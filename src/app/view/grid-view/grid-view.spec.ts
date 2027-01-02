@@ -62,9 +62,11 @@ describe('grid view: settings changes', () => {
 
         await change({ type: 'property-definitions-changed' })
         await change()
-        expect(grid.refreshes).toBe(2)
+        // The days of "this week"
+        await change({ type: 'week-start-changed' })
+        expect(grid.refreshes).toBe(3)
 
         await change({ type: 'preset-updated', presetId: 'p' })
-        expect(grid.refreshes).toBe(2)
+        expect(grid.refreshes).toBe(3)
     })
 })
