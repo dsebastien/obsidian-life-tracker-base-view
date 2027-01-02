@@ -30,6 +30,7 @@ import {
     anyElement,
     chartJsStandIn,
     chartTooltipRows,
+    createdWithClass,
     heatmapCell,
     heatmapLegendLabels,
     installDomStandIns,
@@ -95,6 +96,7 @@ function openBase(
     const container = recordingElement(created, {
         classList: {
             toggle: (name: string, on: boolean) => classes.set(name, on),
+            add: (name: string) => classes.set(name, true),
             remove: (name: string) => classes.delete(name)
         }
     })
@@ -169,8 +171,13 @@ function openBase(
     }
     /** The legend of the heatmap as it is drawn now, when it has its own colors */
     const legend = (): string[] => heatmapLegendLabels(created)
+    /** How many drag handles the line chart and the heatmap hold now */
+    const handles = (): number[] =>
+        createdWithClass(created, 'lt-card')
+            .filter(({ cls }) => cls === 'lt-card')
+            .map(({ children }) => createdWithClass(children, 'lt-card-drag-handle').length)
 
-    return { view, classes, tooltips, legend }
+    return { view, classes, tooltips, legend, handles }
 }
 
 describe('an open base follows its property definitions (issue #193)', () => {
@@ -339,6 +346,40 @@ describe('an open base follows its property definitions (issue #193)', () => {
             expect(attached[0]?.el).toBe(lineCard)
             expect(attached[1]?.el).toBe(heatmapCard)
             expect(attached[0]?.item).toEqual({ kind: 'property', id: propertyId })
+        })
+
+        test('a card has exactly one drag handle after every update (issue #231)', async () => {
+            const { plugin } = await createPlugin([ratingDefinition({ home: 1, office: 2 })])
+            const { view, handles } = openBase(plugin, ['home'])
+            const setNote = (rating: string): void => {
+                view.data = {
+                    data: [{ file: { path: '2026-11-01.md' }, getValue: () => rating }]
+                } as never
+                view.onDataUpdated()
+            }
+            expect(handles()).toEqual([1, 1])
+
+            // No chart yet: the line chart is drawn again, the heatmap in place
+            setNote('office')
+            expect(handles()).toEqual([1, 1])
+
+            // Both in place, then both drawn again as empty cards and back
+            await ChartLoaderService.getChartJs()
+            for (const rating of ['home', '', 'office']) {
+                setNote(rating)
+                expect(handles()).toEqual([1, 1])
+            }
+        })
+
+        test('a card keeps its drag handle when it is maximized and back (issue #231)', async () => {
+            const { plugin } = await createPlugin([ratingDefinition({ home: 1 })])
+            const { view, handles } = openBase(plugin, ['home'])
+
+            // No chart yet, so each step draws the line chart again
+            for (const maximize of [true, false]) {
+                view['maximizeService'].handleMaximizeToggle('line', maximize)
+                expect(handles()).toEqual([1, 1])
+            }
         })
 
         test('stays when only the notes change', async () => {

@@ -528,6 +528,7 @@ When the "Capture properties" command is invoked from a custom base view (Life T
 ## Card Reordering
 
 - The drag handle is hidden while a card is maximized: a maximized card fills the view alone, so there is nothing to reorder it against.
+- A card always holds exactly one drag handle, also after an update that draws the whole card again: a data update, maximize and minimize (issue #231). A handle that is still there is kept as it is, so an update in place never takes its focus or ends a running drag.
 
 ## Touch Interaction
 

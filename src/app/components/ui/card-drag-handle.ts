@@ -21,7 +21,8 @@ const DRAG_START_THRESHOLD = 5
 export interface DragReorderController {
     /**
      * Attach a drag handle (grip icon) to a card. Returns the handle element
-     * so the caller can position it inside the card if needed.
+     * so the caller can position it inside the card if needed. Safe to call
+     * again after any update: a card that still has its handle keeps it.
      */
     attachHandle(cardEl: HTMLElement, item: OrderedCardItem): HTMLElement
     /**
@@ -225,6 +226,11 @@ export function createDragReorderController(
         attachHandle(cardEl: HTMLElement, item: OrderedCardItem): HTMLElement {
             cardEl.setAttribute(CARD_KIND_ATTR, item.kind)
             cardEl.setAttribute(CARD_ID_ATTR, item.id)
+
+            // An update in place leaves the handle in the card. Keep that very
+            // element: it can hold the focus or the pointer of a running drag
+            const existing = cardEl.querySelector<HTMLElement>('.' + HANDLE_CLASS)
+            if (existing) return existing
 
             // Place the handle inline at the start of the card's header so
             // it sits just before the title. Configured / overlay cards use
