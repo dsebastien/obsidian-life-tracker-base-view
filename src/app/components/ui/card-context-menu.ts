@@ -183,8 +183,14 @@ export function showCardContextMenu(
         y = touch.clientY
     }
 
+    // A popout window has its own document and viewport. Follow the element
+    // that opened the menu rather than whichever window is active (issue #230).
+    const ownerDocument =
+        (event.target as { ownerDocument?: Document } | null)?.ownerDocument ?? activeDocument
+    const view = ownerDocument.defaultView ?? window
+
     // Create overlay
-    const overlay = activeDocument.body.createDiv({ cls: 'lt-card-popover-overlay' })
+    const overlay = ownerDocument.body.createDiv({ cls: 'lt-card-popover-overlay' })
 
     // Create popover container
     const popover = overlay.createDiv({
@@ -198,7 +204,7 @@ export function showCardContextMenu(
 
     // Close function
     const close = (): void => {
-        activeDocument.removeEventListener('keydown', handleEscape)
+        ownerDocument.removeEventListener('keydown', handleEscape)
         releaseFocusTrap()
         overlay.remove()
     }
@@ -209,7 +215,7 @@ export function showCardContextMenu(
         }
     }
 
-    activeDocument.addEventListener('keydown', handleEscape)
+    ownerDocument.addEventListener('keydown', handleEscape)
 
     // Close on overlay click
     overlay.addEventListener('click', (e) => {
@@ -1007,8 +1013,8 @@ export function showCardContextMenu(
     addVizBtn.focus()
 
     // Position popover - on mobile (<=480px), CSS handles positioning via inset
-    const viewportWidth = window.innerWidth
-    const viewportHeight = window.innerHeight
+    const viewportWidth = view.innerWidth
+    const viewportHeight = view.innerHeight
     const isMobile = viewportWidth <= 480
 
     if (isMobile) {
