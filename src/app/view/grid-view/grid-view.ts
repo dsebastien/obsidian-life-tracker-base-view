@@ -1405,15 +1405,17 @@ export class GridView extends BasesView implements FileProvider {
     }
 
     /**
-     * Handle settings changes - only refresh for property definition changes
+     * Handle settings changes - only refresh for those the grid shows
      */
     private handleSettingsChange(changeInfo: SettingsChangeInfo): void {
         log('GridView settings changed', 'debug', changeInfo)
 
         switch (changeInfo.type) {
             case 'property-definitions-changed':
+            case 'week-start-changed':
             case 'full':
-                // Property definitions affect the grid columns
+                // Property definitions affect the grid columns, the week start
+                // the days of "this week" and "last week"
                 this.onDataUpdated()
                 break
 
