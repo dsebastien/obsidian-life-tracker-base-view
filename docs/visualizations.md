@@ -470,7 +470,8 @@ charts, and in the heatmap's streak row.
 - The record reads raw entry values, not period aggregates: "longest
   meditation: 30 min" is a single session, not a daily average.
 - When new data beats the record displayed earlier in the session, a
-  "🏆 New record!" notice celebrates it.
+  "🏆 New record!" notice celebrates it. Old values that show up while
+  Obsidian builds its index of the vault bring no notice.
 
 ### Checkbox properties: completion instead
 

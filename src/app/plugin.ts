@@ -25,6 +25,7 @@ import { GridView, GRID_VIEW_TYPE } from './view/grid-view/grid-view'
 import { getGridViewOptions } from './view/grid-view/grid-view-options'
 import { registerCommands } from './commands'
 import { syncCaptureTargetCommands } from './commands/capture-target-commands'
+import { rememberUnreadNotes } from './services/record.utils'
 import { StarterKitService } from './services/starter-kit.service'
 import {
     brokenLinksFingerprint,
@@ -186,6 +187,11 @@ export class LifeTrackerPlugin extends Plugin {
         syncCaptureTargetCommands(this)
         this.onSettingsChange(() => {
             this.scheduleCommandSync()
+        })
+
+        // No "New record!" for old values that the index only reads now
+        this.app.workspace.onLayoutReady(() => {
+            rememberUnreadNotes(this.app)
         })
 
         // Refresh Starter Kit-linked definitions once every plugin has loaded:
