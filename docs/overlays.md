@@ -91,7 +91,7 @@ The y-axis fits your data: it starts near the smallest start and ends near the
 largest end. With clock times it starts and ends on a full hour, and a small
 card labels fewer hours. To set an end yourself, add a `scale` to the overlay in
 the `.base` file, for example `scale: { min: 20, max: 36 }` for 20:00 to 12:00
-the next day. You can set only one of the two; the other one is still computed.
+the next day. You can also set just one of them; the other one is then computed.
 
 **Reverse y-axis**: by default the axis grows upward, so a night is drawn with
 bedtime at the bottom and wake-up at the top. Turn on **Reverse y-axis** in the
