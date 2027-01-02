@@ -78,6 +78,7 @@ src/
           chart-initializers.ts    # Chart.js configs per type; time / note-name x-axes
           cartesian-datasets.utils.ts # Pure: line/bar/area datasets, MA emphasis, outlier markers
           y-axis-plan.utils.ts     # Pure: y range, tick step, outlier clamping
+          range-axis.utils.ts      # Pure: which hours of a clock axis get a label
           time-axis.utils.ts       # Pure: date-per-note bounds, bar width, interaction mode
           date-ticks.utils.ts      # Pure: calendar-aligned ticks for the date-per-note axis
           reference-lines.utils.ts # Reference / target line specs and labels

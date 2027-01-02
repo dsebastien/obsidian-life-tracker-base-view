@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import type { BasesPropertyId } from 'obsidian'
-import { initCartesianChart } from './chart-initializers'
+import { initCartesianChart, initRangeChart } from './chart-initializers'
 import { buildCartesianModel } from './cartesian-datasets.utils'
 import {
     aggregateForChart,
@@ -10,6 +10,7 @@ import {
     computeMovingAverage,
     computeRunningTotal
 } from '../../../services/chart-aggregation.utils'
+import { ChartLoaderService } from '../../../services/chart-loader.service'
 import {
     TimeGranularity,
     type AggregationMethod,
@@ -17,7 +18,12 @@ import {
     type ChartData,
     type VisualizationDataPoint
 } from '../../../types'
-import { chartJsStandIn, chartTooltipRows, installDomStandIns } from '../../../../test-stand-ins'
+import {
+    canvasContext,
+    chartJsStandIn,
+    chartTooltipRows,
+    installDomStandIns
+} from '../../../../test-stand-ins'
 
 const propertyId = 'note.rating' as BasesPropertyId
 const valueMapping = { '⭐': 1, '⭐⭐': 2, '⭐⭐⭐': 3 }
@@ -172,5 +178,109 @@ describe('cartesian tooltip: value mapping labels (issue #193)', () => {
             ['Cycling: 0', 'Cycling: 1'],
             ['Running: 1', 'Running: 0']
         ])
+    })
+})
+
+describe('y-axis of a range chart (issue #228)', () => {
+    let restoreDom = (): void => undefined
+    beforeAll(() => {
+        restoreDom = installDomStandIns()
+    })
+    afterAll(() => {
+        restoreDom()
+    })
+
+    type Bars = ([number, number] | null)[]
+
+    /** The ends of the axis and its labels from bottom to top, as the real Chart.js lays them out */
+    async function axis(
+        bars: Bars,
+        { timeMode = false, height = 300, ...config }: Partial<ChartConfig> & AxisCase = {}
+    ): Promise<{ ends: [number, number]; labels: unknown[] }> {
+        const { Chart } = await ChartLoaderService.getChartJs()
+        const chart = initRangeChart(
+            Chart,
+            canvasContext(600, height),
+            {
+                displayName: 'Sleep',
+                startLabel: 'To Bed',
+                endLabel: 'Wake Up',
+                labels: bars.map((_bar, i) => `Nov ${i + 1}, 2026`),
+                bars,
+                filePaths: bars.map(() => []),
+                timeMode
+            },
+            { ...baseConfig, chartType: 'bar', ...config },
+            () => undefined
+        )
+        const y = chart.scales['y']!
+        const ticks = [...y.ticks].sort((a, b) => a.value - b.value)
+        const result = {
+            ends: [y.min, y.max] as [number, number],
+            labels: ticks.map((tick) => tick.label)
+        }
+        chart.destroy()
+        return result
+    }
+    interface AxisCase {
+        timeMode?: boolean
+        height?: number
+    }
+
+    /** 23:30 to 07:15, 22:45 to 06:30 and 00:30 to 08:00 */
+    const nights: Bars = [[23.5, 31.25], [22.75, 30.5], null, [24.5, 32]]
+
+    test('clock times: from the hour before the first start to the hour after the last end', async () => {
+        for (const reverseYAxis of [false, true]) {
+            const { ends, labels } = await axis(nights, { timeMode: true, reverseYAxis })
+            expect(ends).toEqual([22, 32])
+            expect(labels).toEqual([
+                ...['22:00', '23:00', '00:00', '01:00', '02:00', '03:00'],
+                ...['04:00', '05:00', '06:00', '07:00', '08:00']
+            ])
+        }
+        expect((await axis([[23.5, 31.25]], { timeMode: true })).ends).toEqual([23, 32])
+        // Twenty minutes, and a bar without a length
+        expect((await axis([[12.1, 12.4]], { timeMode: true })).ends).toEqual([12, 13])
+        expect((await axis([[7, 7]], { timeMode: true })).ends).toEqual([6, 8])
+    })
+
+    test('a small card labels the same hours in both directions, midnight included', async () => {
+        for (const reverseYAxis of [false, true]) {
+            const config = { timeMode: true, reverseYAxis }
+            const medium = await axis([[21.5, 30.5]], { ...config, height: 200 })
+            expect(medium.ends).toEqual([21, 31])
+            expect(medium.labels).toEqual(['22:00', '00:00', '02:00', '04:00', '06:00'])
+            const small = await axis([[21.5, 30.5]], { ...config, height: 140 })
+            expect(small.ends).toEqual([21, 31])
+            expect(small.labels).toEqual(['21:00', '00:00', '03:00', '06:00'])
+        }
+    })
+
+    test('an end set by hand wins, the other one is computed', async () => {
+        const ends = async (scale: ChartConfig['scale']): Promise<[number, number]> =>
+            (await axis(nights, { timeMode: true, scale })).ends
+        expect(await ends({ min: 20, max: null })).toEqual([20, 32])
+        expect(await ends({ min: null, max: 36 })).toEqual([22, 36])
+        expect(await ends({ min: 0, max: null })).toEqual([0, 32])
+        expect(await ends({ min: 20, max: 36 })).toEqual([20, 36])
+    })
+
+    test('plain numbers, negative ones too', async () => {
+        const ends = async (bars: Bars): Promise<[number, number]> => (await axis(bars)).ends
+        expect(await ends([[70.2, 75.4]])).toEqual([70, 76])
+        expect(
+            await ends([
+                [-5, -3],
+                [-10, -2]
+            ])
+        ).toEqual([-10, -2])
+        expect(await ends([[-5, 3]])).toEqual([-5, 3])
+    })
+
+    test('a short axis never repeats a label', async () => {
+        expect((await axis([[3, 4]])).labels).toEqual(['3', '4'])
+        expect((await axis([[5, 5]])).labels).toEqual(['4', '5', '6'])
+        expect((await axis([[72.14, 72.16]])).labels).toEqual(['72.14', '72.15', '72.16'])
     })
 })
