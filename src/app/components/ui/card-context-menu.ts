@@ -183,8 +183,14 @@ export function showCardContextMenu(
         y = touch.clientY
     }
 
+    // A popout window has its own document and viewport. Follow the element
+    // that opened the menu rather than whichever window is active (issue #230).
+    const ownerDocument =
+        (event.target as { ownerDocument?: Document } | null)?.ownerDocument ?? activeDocument
+    const view = ownerDocument.defaultView ?? window
+
     // Create overlay
-    const overlay = activeDocument.body.createDiv({ cls: 'lt-card-popover-overlay' })
+    const overlay = ownerDocument.body.createDiv({ cls: 'lt-card-popover-overlay' })
 
     // Create popover container
     const popover = overlay.createDiv({
@@ -198,7 +204,7 @@ export function showCardContextMenu(
 
     // Close function
     const close = (): void => {
-        activeDocument.removeEventListener('keydown', handleEscape)
+        ownerDocument.removeEventListener('keydown', handleEscape)
         releaseFocusTrap()
         overlay.remove()
     }
@@ -209,7 +215,7 @@ export function showCardContextMenu(
         }
     }
 
-    activeDocument.addEventListener('keydown', handleEscape)
+    ownerDocument.addEventListener('keydown', handleEscape)
 
     // Close on overlay click
     overlay.addEventListener('click', (e) => {
@@ -1007,8 +1013,8 @@ export function showCardContextMenu(
     addVizBtn.focus()
 
     // Position popover - on mobile (<=480px), CSS handles positioning via inset
-    const viewportWidth = window.innerWidth
-    const viewportHeight = window.innerHeight
+    const viewportWidth = view.innerWidth
+    const viewportHeight = view.innerHeight
     const isMobile = viewportWidth <= 480
 
     if (isMobile) {
@@ -1018,14 +1024,12 @@ export function showCardContextMenu(
     }
 
     // For tablet/desktop, calculate position based on click location
-    // Use responsive dimensions based on viewport
+    // Must match the CSS so the clamping below keeps the whole popover inside
+    // the viewport: up to 640px it is as wide as the window allows and as high
+    // as its options, above that its max-height is min(80vh, 560px)
     const isSmallScreen = viewportWidth <= 640
-    const popoverWidth = isSmallScreen ? Math.min(viewportWidth - 24, 400) : 605
-    // Must match the CSS max-height (min(80vh, 560px)) so the clamping below
-    // keeps the whole popover inside the viewport
-    const popoverHeight = isSmallScreen
-        ? Math.min(viewportHeight - 24, 500)
-        : Math.min(viewportHeight * 0.8, 560)
+    const popoverWidth = isSmallScreen ? viewportWidth - 24 : 605
+    const popoverHeight = isSmallScreen ? popover.offsetHeight : Math.min(viewportHeight * 0.8, 560)
 
     // Adjust position to keep popover in viewport
     let left = x

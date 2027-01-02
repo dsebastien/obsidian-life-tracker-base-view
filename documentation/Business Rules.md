@@ -544,6 +544,7 @@ When the "Capture properties" command is invoked from a custom base view (Life T
 ## Popout Windows
 
 - The tooltip of a card (heatmap, tag cloud, timeline) shows in the window of its view: its element is in the document of its container, moves there on show when the view changed windows, and is kept inside that window by that window's size. Never `activeDocument`: a redraw can run while another window (the settings) is the active one (issue #222)
+- The card menu opens in the window of its card, whichever window is active, listens for Escape there, and is kept inside that window by that window's size (issue #230). The size used to place it must match the style sheet at every width: up to 640px the menu is as wide as the window allows and as high as its options
 
 ## Reduced Motion
 
