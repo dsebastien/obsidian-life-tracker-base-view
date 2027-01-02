@@ -786,6 +786,10 @@ export function initRangeChart(
                     // A floating bar shows its length wherever the axis starts,
                     // so the axis fits the bars. Chart.js starts bars at zero
                     beginAtZero: false,
+                    // Every value the axis has to show, whether its bar is drawn
+                    // or not: the axis holds still while Play hides bars
+                    suggestedMin: minOf(flatValues),
+                    suggestedMax: maxOf(flatValues),
                     grid: {
                         display: chartConfig.showGrid
                     },

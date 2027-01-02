@@ -73,6 +73,9 @@ function hiddenPoint<T>(point: T): T | null {
     return null
 }
 
+/** A point the Play button reveals: a value, or the [start, end] of a range bar */
+type PlayedPoint = number | [number, number] | null
+
 /**
  * Chart.js-based visualization for line and bar charts
  */
@@ -120,7 +123,7 @@ export class ChartVisualization extends BaseVisualization {
      * outlier detection, even once averaged into fractions per period
      */
     private renderedBooleanSeries = false
-    private originalData: (number | null)[][] = []
+    private originalData: PlayedPoint[][] = []
     private animationInterval: number | null = null
     private currentAnimationIndex: number = 0
     private overlayReferenceLines?: Record<BasesPropertyId, ReferenceLineConfig>
@@ -1242,7 +1245,7 @@ export class ChartVisualization extends BaseVisualization {
      * Chart.js supports animation (only for cartesian charts)
      */
     override supportsAnimation(): boolean {
-        // Only line/bar/area charts support progressive animation well
+        // Only line/bar/area and range charts support progressive animation well
         return (
             !this.isPieType() &&
             !this.isScatterType() &&
@@ -1255,17 +1258,18 @@ export class ChartVisualization extends BaseVisualization {
      * Play animation - progressively reveal data points from oldest to newest
      */
     override playAnimation(): void {
-        if (!this.chart || !this.chartData || this.animationState === 'playing') return
+        if (!this.chart || this.animationState === 'playing') return
 
         this.animationState = 'playing'
         this.updatePlayButtonIcon()
 
         // Store original data if not already stored.
-        // Animation is only ever triggered for cartesian/area chart types (see
-        // `supportsAnimation` above), so every dataset.data here is `(number | null)[]`.
+        // Animation is only ever triggered for line, bar, area and range charts
+        // (see `supportsAnimation` above), so a point is a number, a range bar
+        // or null.
         if (this.originalData.length === 0) {
             this.originalData = this.chart.data.datasets.map((ds) => [
-                ...(ds.data as (number | null)[])
+                ...(ds.data as PlayedPoint[])
             ])
         }
 
