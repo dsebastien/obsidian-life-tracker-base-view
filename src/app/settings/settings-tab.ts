@@ -369,6 +369,8 @@ export class LifeTrackerPluginSettingTab extends PluginSettingTab {
      *   keep the new value, and the next successful save persists it
      */
     override async setControlValue(key: string, value: unknown): Promise<void> {
+        // Every open view draws again for this one: not for the day already set
+        if (key === 'weekStartsOn' && value === this.getControlValue(key)) return
         let change: ReturnType<LifeTrackerPluginSettingTab['controlChange']>
         try {
             change = this.controlChange(key, value)
@@ -451,7 +453,8 @@ export class LifeTrackerPluginSettingTab extends PluginSettingTab {
                 return {
                     apply: (draft) => {
                         draft.weekStartsOn = weekStartsOn
-                    }
+                    },
+                    changeInfo: { type: 'week-start-changed' }
                 }
             }
             case 'createMissingNotes': {
