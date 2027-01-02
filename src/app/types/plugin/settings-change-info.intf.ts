@@ -10,6 +10,8 @@ export type SettingsChangeInfo =
     // `data.json` changed outside the app and was reloaded. Every setting can
     // differ, those baked into the open cards included, or none
     | { type: 'settings-reloaded' }
+    // Week columns, weekly periods and "this week" / "last week" follow it
+    | { type: 'week-start-changed' }
     | { type: 'confetti-setting-changed' }
     | { type: 'high-contrast-changed' }
     // Capture targets and "Capture into": capture only, no view shows them
