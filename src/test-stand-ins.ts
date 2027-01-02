@@ -130,6 +130,20 @@ export const chartJsStandIn: typeof chartJs = {
 }
 
 /**
+ * The context of a canvas of this size, for specs that run the real Chart.js:
+ * it lays out its scales and bars, and what it draws goes nowhere.
+ */
+export function canvasContext(width: number, height: number): CanvasRenderingContext2D {
+    const context: unknown = anyElement({
+        canvas: { width, height, getContext: () => context },
+        measureText: (text: string) => ({ width: text.length * 6 }),
+        // Chart.js takes anything with a length for a list of canvases
+        length: undefined
+    })
+    return context as CanvasRenderingContext2D
+}
+
+/**
  * The tooltip row of every point of every series, as worded by the callback
  * the chart was created with. `shown` is the data the chart shows now.
  */

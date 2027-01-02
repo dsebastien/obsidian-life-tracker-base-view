@@ -47,6 +47,7 @@ import {
 } from './cartesian-datasets.utils'
 import { planYAxis, yAxisBeginsAtZero } from './y-axis-plan.utils'
 import { buildDateTicks, dateTickPixelWidth } from './date-ticks.utils'
+import { hourTicksThatFit } from './range-axis.utils'
 import {
     cartesianInteraction,
     TIME_AXIS_MAX_BAR_THICKNESS,
@@ -782,13 +783,22 @@ export function initRangeChart(
                     // from bedtime down to wake-up. Ticks, bars, tooltips and
                     // an explicit min/max stay in value space
                     reverse: chartConfig.reverseYAxis === true,
+                    // A floating bar shows its length wherever the axis starts,
+                    // so the axis fits the bars. Chart.js starts bars at zero
+                    beginAtZero: false,
                     grid: {
                         display: chartConfig.showGrid
                     },
                     ticks: {
                         // Whole hours in time mode: "21:00", "22:00", ...
                         ...(data.timeMode ? { stepSize: 1 } : {}),
+                        // Never finer than a label can show: a short axis would
+                        // repeat "3", or end on a half hour
+                        precision: data.timeMode || integersOnly ? 0 : 2,
                         callback: (value): string => formatValue(Number(value))
+                    },
+                    afterBuildTicks: (axis): void => {
+                        if (data.timeMode) axis.ticks = hourTicksThatFit(axis.ticks, axis.height)
                     },
                     ...(chartConfig.scale?.min != null ? { min: chartConfig.scale.min } : {}),
                     ...(chartConfig.scale?.max != null ? { max: chartConfig.scale.max } : {})
