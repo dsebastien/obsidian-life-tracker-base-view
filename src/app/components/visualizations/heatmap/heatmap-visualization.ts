@@ -711,7 +711,7 @@ export class HeatmapVisualization extends BaseVisualization {
         if (
             mayAnnounce &&
             isRecordImprovement(this.lastRecordValue, record, polarity) &&
-            shouldAnnounceRecord(this.propertyId, record.value)
+            shouldAnnounceRecord(this.app, this.propertyId, record)
         ) {
             new Notice(`🏆 New record! ${this.displayName}: ${this.formatRecord(record.value)}`)
         }

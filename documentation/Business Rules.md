@@ -414,6 +414,7 @@ When the "Capture properties" command is invoked from a custom base view (Life T
 - Completion carries no judgement, so unlike a record it needs no polarity. It is hidden only when there are no periods at all: "0/0 (0%)" is noise
 - Shown as a "🏆 Record: value (date)" chip on single-dataset cartesian charts (in the trend row, independent of the trend toggle) and on heatmaps (in the streak row, independent of the streak toggle)
 - A "🏆 New record!" notice fires when a data update strictly beats the record displayed earlier in the session. The first render never announces — reopening a view must stay silent — and one property + value announces at most once across all visualizations showing it
+- A record held by a note that Obsidian had not read yet when the vault was loaded, and that has not changed since, is not announced (`shouldAnnounceRecord`): while the index is built, old values come in late. It still becomes the record to beat
 
 ## Visualization Export
 

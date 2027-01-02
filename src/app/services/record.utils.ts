@@ -1,3 +1,4 @@
+import type { App } from 'obsidian'
 import type { ValuePolarity } from '../types'
 import type { VisualizationDataPoint } from '../types'
 import { isBooleanSeries } from './completion.utils'
@@ -97,12 +98,35 @@ const announcedRecords = new Map<string, number>()
 /** How long a property+value announcement suppresses duplicates */
 const ANNOUNCE_WINDOW_MS = 10_000
 
+/** Notes the index lacked at the start, with their modification time then */
+let unreadAtStart = new Map<string, number>()
+
+/** Remember which notes Obsidian has not read yet, once the vault is loaded */
+export function rememberUnreadNotes({ vault, metadataCache }: App): void {
+    unreadAtStart = new Map(
+        vault
+            .getMarkdownFiles()
+            .filter((file) => metadataCache.getFileCache(file) === null)
+            .map((file) => [file.path, file.stat.mtime])
+    )
+}
+
 /**
  * Whether this record announcement should be shown, registering it as shown
- * when yes. Callers pass the property ID and record value; duplicates within
- * the window are suppressed.
+ * when yes. A note that was unread at the start and has not changed since holds
+ * an old value that Obsidian has only read now. Duplicates of a property and
+ * value within the window are suppressed.
  */
-export function shouldAnnounceRecord(propertyId: string, value: number): boolean {
+export function shouldAnnounceRecord(
+    app: App,
+    propertyId: string,
+    { value, filePath }: PersonalRecord
+): boolean {
+    const unreadMtime = unreadAtStart.get(filePath)
+    if (unreadMtime !== undefined) {
+        if (app.vault.getFileByPath(filePath)?.stat.mtime === unreadMtime) return false
+    }
+
     const key = `${propertyId}:${value}`
     const now = Date.now()
 

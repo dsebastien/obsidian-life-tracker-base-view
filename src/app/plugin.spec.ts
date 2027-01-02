@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { LifeTrackerPlugin } from './plugin'
 import { createDefaultPropertyDefinition } from './types'
+import { rememberUnreadNotes, shouldAnnounceRecord } from './services/record.utils'
 import type { PluginSettings, SettingsChangeInfo } from './types'
 import type { LifeTrackerPluginSettingTab } from './settings/settings-tab'
 
@@ -169,5 +170,45 @@ describe('malformed property definitions (review #12)', () => {
         expect(plugin.settings.propertyDefinitions).toHaveLength(3)
         const mood = plugin.settings.propertyDefinitions[2]
         expect(mood && 'captureTargetId' in mood).toBe(false)
+    })
+})
+
+describe('the index at the start', () => {
+    test('the notes it lacks are looked up once the vault is loaded', async () => {
+        const onReady: (() => void)[] = []
+        const files: unknown[] = []
+        const note = { path: 'a.md', stat: { mtime: 1 } }
+        let cache: object | null = null
+        const app = {
+            workspace: {
+                onLayoutReady: (callback: () => void) => onReady.push(callback),
+                detachLeavesOfType: (): void => undefined
+            },
+            vault: { getMarkdownFiles: () => [...files], getFileByPath: () => note },
+            metadataCache: { getFileCache: () => cache },
+            // The "What's new" tab has shown this version already
+            loadLocalStorage: () => '3.8.0'
+        } as never
+        const plugin = new LifeTrackerPlugin(app, { version: '3.8.0' } as never)
+        const ignore = (): void => undefined
+        Object.assign(plugin, {
+            registerView: ignore,
+            register: ignore,
+            registerBasesView: () => true,
+            addSettingTab: ignore,
+            addCommand: ignore,
+            addRibbonIcon: ignore,
+            registerObsidianProtocolHandler: ignore
+        })
+        await plugin.onload()
+        files.push(note)
+        for (const callback of onReady) callback()
+
+        // Read since, and not changed: its value is not a new record
+        cache = {}
+        const record = { value: 1, date: null, filePath: 'a.md' }
+        expect(shouldAnnounceRecord(app, 'note.at_start', record)).toBe(false)
+        files.length = 0
+        rememberUnreadNotes(app)
     })
 })

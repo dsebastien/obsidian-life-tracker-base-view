@@ -3,8 +3,10 @@ import {
     computeRecord,
     formatRecordValue,
     isRecordImprovement,
+    rememberUnreadNotes,
     shouldAnnounceRecord
 } from './record.utils'
+import type { App } from 'obsidian'
 import type { VisualizationDataPoint } from '../types'
 
 function point(
@@ -143,11 +145,29 @@ describe('formatRecordValue', () => {
 })
 
 describe('shouldAnnounceRecord (issue #56)', () => {
+    /** A vault of one note, changed at this time, read by the index or not */
+    const vaultOf = (mtime: number, read: boolean): App => {
+        const file = { path: 'a.md', stat: { mtime } }
+        return {
+            vault: { getMarkdownFiles: () => [file], getFileByPath: () => file },
+            metadataCache: { getFileCache: () => (read ? {} : null) }
+        } as unknown as App
+    }
+    const record = (value: number) => ({ value, date: null, filePath: 'a.md' })
+
     test('announces once per property + value within the window', () => {
-        expect(shouldAnnounceRecord('note.test_prop_a', 42)).toBe(true)
-        expect(shouldAnnounceRecord('note.test_prop_a', 42)).toBe(false)
+        const app = vaultOf(1, true)
+        expect(shouldAnnounceRecord(app, 'note.test_prop_a', record(42))).toBe(true)
+        expect(shouldAnnounceRecord(app, 'note.test_prop_a', record(42))).toBe(false)
         // A different value or property announces independently
-        expect(shouldAnnounceRecord('note.test_prop_a', 43)).toBe(true)
-        expect(shouldAnnounceRecord('note.test_prop_b', 42)).toBe(true)
+        expect(shouldAnnounceRecord(app, 'note.test_prop_a', record(43))).toBe(true)
+        expect(shouldAnnounceRecord(app, 'note.test_prop_b', record(42))).toBe(true)
+    })
+
+    test('a record held back does not use up the announcement of its value', () => {
+        rememberUnreadNotes(vaultOf(1, false))
+        expect(shouldAnnounceRecord(vaultOf(1, true), 'note.test_prop_c', record(42))).toBe(false)
+        expect(shouldAnnounceRecord(vaultOf(2, true), 'note.test_prop_c', record(42))).toBe(true)
+        rememberUnreadNotes(vaultOf(2, true))
     })
 })
