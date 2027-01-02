@@ -197,6 +197,13 @@ export abstract class BaseVisualization {
     abstract update(data: VisualizationDataPoint[]): void
 
     /**
+     * The card element this visualization draws into
+     */
+    getCardElement(): HTMLElement {
+        return this.containerEl
+    }
+
+    /**
      * Tell the visualization which date span the view currently covers,
      * regardless of which dates actually carry a value for this property
      * (issue #153). Time-based visualizations use it so their axis spans the

@@ -77,7 +77,7 @@ import {
 } from '../../utils'
 
 import { ColumnConfigService } from './column-config.service'
-import { MaximizeStateService } from './maximize-state.service'
+import { MaximizeStateService, type VisualizationEntry } from './maximize-state.service'
 import { normalizeCardTitle, resolveCardTitle } from './card-title.utils'
 import { getVisualizationConfig } from './visualization-config.helper'
 import { getBoolConfig, getEnumConfig, getNumberConfig, getStringConfig } from './config-accessors'
@@ -290,7 +290,8 @@ export class LifeTrackerView extends BasesView implements FileProvider {
                     propertyDisplayName,
                     this.getShowEmptyValues()
                 )
-            }
+            },
+            (viz) => this.restoreDragHandle(viz)
         )
 
         // Subscribe to global settings changes
@@ -1001,7 +1002,20 @@ export class LifeTrackerView extends BasesView implements FileProvider {
             this.cacheService.setDataPoints(viz.propertyId, dataPoints)
             viz.visualization.setViewDateRange(this.viewDateRange)
             viz.visualization.update(dataPoints)
+
+            this.restoreDragHandle(viz)
         }
+    }
+
+    /**
+     * An update can draw the whole card again, which removes the drag handle
+     * attached at render time: put it back (issue #231)
+     */
+    private restoreDragHandle(viz: VisualizationEntry): void {
+        this.dragController?.attachHandle(viz.visualization.getCardElement(), {
+            kind: 'property',
+            id: viz.propertyId
+        })
     }
 
     /**

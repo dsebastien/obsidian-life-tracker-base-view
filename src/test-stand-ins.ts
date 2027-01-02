@@ -38,25 +38,40 @@ export interface CreatedNode {
     cls: string
     text: string
     children: CreatedNode[]
+    element: HTMLElement
+}
+
+/** Every node with this class among the created ones, however deep */
+export function createdWithClass(created: CreatedNode[], cls: string): CreatedNode[] {
+    return created.flatMap((node) => [
+        ...(node.cls.split(' ').includes(cls) ? [node] : []),
+        ...createdWithClass(node.children, cls)
+    ])
 }
 
 /**
  * A DOM node that keeps what is created in it, for tests that look at the
- * result. `known` is as in {@link anyElement}.
+ * result. It finds what it holds by a single class (`.name`). `known` is as in
+ * {@link anyElement}.
  */
 export function recordingElement(
     created: CreatedNode[],
     known: Record<string, unknown> = {}
 ): HTMLElement {
     const create = (options: { cls?: string; text?: string } = {}): HTMLElement => {
-        const node = { cls: options.cls ?? '', text: options.text ?? '', children: [] }
-        created.push(node)
-        return recordingElement(node.children)
+        const children: CreatedNode[] = []
+        const element = recordingElement(children)
+        created.push({ cls: options.cls ?? '', text: options.text ?? '', children, element })
+        return element
     }
     return anyElement({
         createDiv: create,
         createSpan: create,
         empty: () => created.splice(0),
+        querySelector: (selector: string) =>
+            /^\.[\w-]+$/.test(selector)
+                ? (createdWithClass(created, selector.slice(1))[0]?.element ?? null)
+                : anyElement(),
         ...known
     })
 }
@@ -73,7 +88,7 @@ export function heatmapLegendLabels(created: CreatedNode[]): string[] {
 /** Gives Bun the browser globals the views and cards read; returns the undo */
 export function installDomStandIns(): () => void {
     const globals: Record<string, unknown> = {
-        activeDocument: { body: anyElement() },
+        activeDocument: anyElement({ body: anyElement() }),
         matchMedia: () => ({ matches: false }),
         // Runs the frame at once
         requestAnimationFrame: (frame: () => void) => {

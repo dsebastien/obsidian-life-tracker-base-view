@@ -28,7 +28,9 @@ export class MaximizeStateService {
         private containerEl: HTMLElement,
         private getGridEl: () => HTMLElement | null,
         private getVisualizations: () => Map<string, VisualizationEntry>,
-        private getDataPoints: GetDataPointsCallback
+        private getDataPoints: GetDataPointsCallback,
+        /** Called after the update of a card, which can draw the whole card again */
+        private onCardUpdated?: (entry: VisualizationEntry) => void
     ) {}
 
     /**
@@ -131,6 +133,7 @@ export class MaximizeStateService {
                 // Skip update for overlays (they return empty array from getDataPoints)
                 if (dataPoints.length > 0) {
                     viz.visualization.update(dataPoints)
+                    this.onCardUpdated?.(viz)
                 }
             }
         }
