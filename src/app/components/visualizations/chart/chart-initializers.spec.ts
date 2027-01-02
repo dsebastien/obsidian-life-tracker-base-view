@@ -257,6 +257,22 @@ describe('y-axis of a range chart (issue #228)', () => {
         }
     })
 
+    test('more than a day on a small card: every few hours, midnight included', async () => {
+        const { labels } = await axis([[6, 36]], { timeMode: true, height: 200 })
+        expect(labels).toEqual(['06:00', '12:00', '18:00', '00:00', '06:00', '12:00'])
+    })
+
+    test('an end set by hand between two hours keeps its label when there is room', async () => {
+        const scale = { min: 21.5, max: null }
+        const { labels } = await axis(nights, { timeMode: true, height: 500, scale })
+        expect(labels.slice(0, 3)).toEqual(['21:30', '22:00', '23:00'])
+    })
+
+    test('a small card keeps the decimals of plain numbers', async () => {
+        const { labels } = await axis([[70.2, 71.8]], { height: 200 })
+        expect(labels).toEqual(['70.2', '70.6', '71', '71.4', '71.8'])
+    })
+
     test('an end set by hand wins, the other one is computed', async () => {
         const ends = async (scale: ChartConfig['scale']): Promise<[number, number]> =>
             (await axis(nights, { timeMode: true, scale })).ends

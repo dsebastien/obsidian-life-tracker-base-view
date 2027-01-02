@@ -99,7 +99,7 @@ All property types are supported for visualization rendering:
 ## Animation and State Transitions
 
 - Ongoing animations must be stopped before maximizing or minimizing a visualization
-- The Play button is on line, bar, area and range charts. It hides every point, then shows them one by one, oldest first, over the configured duration; each step is drawn at once, without a Chart.js transition, so it is the same with reduced motion. On a range chart the y-axis keeps its full range meanwhile (issue #229)
+- The Play button is on line, bar, area and range charts. It hides every point, then shows them one by one, oldest first, over the configured duration (never less than 30 ms for each, so many points take longer); each step is drawn at once, without a Chart.js transition, so it is the same with reduced motion. On a range chart the y-axis keeps its full range meanwhile (issue #229)
 
 ## Capture Command Dataset
 
