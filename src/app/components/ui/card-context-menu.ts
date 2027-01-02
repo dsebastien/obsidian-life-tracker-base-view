@@ -1024,14 +1024,12 @@ export function showCardContextMenu(
     }
 
     // For tablet/desktop, calculate position based on click location
-    // Use responsive dimensions based on viewport
+    // Must match the CSS so the clamping below keeps the whole popover inside
+    // the viewport: up to 640px it is as wide as the window allows and as high
+    // as its options, above that its max-height is min(80vh, 560px)
     const isSmallScreen = viewportWidth <= 640
-    const popoverWidth = isSmallScreen ? Math.min(viewportWidth - 24, 400) : 605
-    // Must match the CSS max-height (min(80vh, 560px)) so the clamping below
-    // keeps the whole popover inside the viewport
-    const popoverHeight = isSmallScreen
-        ? Math.min(viewportHeight - 24, 500)
-        : Math.min(viewportHeight * 0.8, 560)
+    const popoverWidth = isSmallScreen ? viewportWidth - 24 : 605
+    const popoverHeight = isSmallScreen ? popover.offsetHeight : Math.min(viewportHeight * 0.8, 560)
 
     // Adjust position to keep popover in viewport
     let left = x
